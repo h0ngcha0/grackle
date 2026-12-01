@@ -1,5 +1,5 @@
 {
-  "name": "grok-bot-slack",
+  "name": "grackle",
   "version": "0.1.0",
   "description": "Bring your Grok Bots into Slack as their own @-mentionable teammates.",
   "license": "MIT",

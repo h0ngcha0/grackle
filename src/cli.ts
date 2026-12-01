@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { type Bot, loadConfig } from "./config.ts";
 import { createApp } from "./relay.ts";
 
-const USAGE = `Usage: grok-bot-slack [--config bots.json]
+const USAGE = `Usage: grackle [--config bots.json]
 
 Connects every bot in the config to Slack and relays its @mentions and DMs
 to that bot's Grok Bot webhook routine.`;

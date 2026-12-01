@@ -1,4 +1,4 @@
-# grok-bot-slack
+# grackle
 
 Bring your personal Grok Bots into Slack as their own teammates. Each bot gets its own
 @handle, avatar and DMs, keeps its persona, memory and connected apps, and answers in the
@@ -8,8 +8,8 @@ This relay works with the Grok Bot you already have on a personal plan, through 
 webhook routines.
 
 ```
- Slack                         grok-bot-slack                    Grok Bot (cloud)
- ─────                         ──────────────                    ────────────────
+ Slack                         grackle                           Grok Bot (cloud)
+ ─────                         ───────                           ────────────────
  "@Allen any news?"  ───────▶  adds 👀, collects the thread,  ──▶ Allen's webhook routine runs
                                calls Allen's webhook              with his memory and apps
  Allen replies in the thread  ◀──────── chat.postMessage with the Allen Slack app's token
@@ -39,8 +39,8 @@ server or a Raspberry Pi.
 ## Get the code
 
 ```bash
-git clone https://github.com/h0ngcha0/grok-bot-slack.git
-cd grok-bot-slack
+git clone https://github.com/h0ngcha0/grackle.git
+cd grackle
 ```
 
 ## Set up a bot
@@ -96,13 +96,13 @@ npm start
 ### On a server, with Docker
 
 ```bash
-docker build -t grok-bot-slack .
-docker run -d --name grok-bot-slack --restart unless-stopped \
-  -v "$PWD/bots.json:/config/bots.json:ro" grok-bot-slack
+docker build -t grackle .
+docker run -d --name grackle --restart unless-stopped \
+  -v "$PWD/bots.json:/config/bots.json:ro" grackle
 ```
 
 The container runs as user ID 1000, so that user needs to be able to read `bots.json`. Check
-the logs with `docker logs -f grok-bot-slack`, and run `docker restart grok-bot-slack` after
+the logs with `docker logs -f grackle`, and run `docker restart grackle` after
 editing `bots.json`.
 
 ## Routine prompt
