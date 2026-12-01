@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Allen",
+    "slackBotToken": "xoxb-allen-bot-token",
+    "slackAppToken": "xapp-allen-app-token",
+    "webhookUrl": "https://allen-routine-webhook-url",
+    "webhookKey": "allen-routine-webhook-key",
+    "allowedUsers": []
+  },
+  {
+    "name": "Simon",
+    "slackBotToken": "xoxb-simon-bot-token",
+    "slackAppToken": "xapp-simon-app-token",
+    "webhookUrl": "https://simon-routine-webhook-url",
+    "webhookKey": "simon-routine-webhook-key",
+    "allowedUsers": ["U0123ABCD"]
+  }
+]
