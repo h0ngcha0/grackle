@@ -36,6 +36,13 @@ hear Slack, though: mentions sent while it is offline are missed. Your laptop is
 trying it out. For everyday use, run it on any small always-on machine: a cheap VPS, a home
 server or a Raspberry Pi.
 
+## Get the code
+
+```bash
+git clone https://github.com/h0ngcha0/grok-bot-slack.git
+cd grok-bot-slack
+```
+
 ## Set up a bot
 
 Repeat these steps for every Grok Bot you want in Slack. The examples use a bot named Allen.
@@ -68,8 +75,8 @@ cp bots.example.json bots.json
 ```
 
 Fill in one entry per bot. `allowedUsers` is a list of Slack member IDs that may talk to the
-bot (Slack profile → ⋮ → **Copy member ID**). Leave it empty to let everyone in the
-workspace talk to it.
+bot (Slack profile → ⋮ → **Copy member ID**). Leave it empty to let anyone who can message
+the bot talk to it, including guests and people from other companies in shared channels.
 
 ### 4. Invite it to channels
 
@@ -80,8 +87,6 @@ DMs work right away. To use a bot in a channel, run `/invite @Allen` there and m
 ### On your machine
 
 ```bash
-git clone https://github.com/h0ngcha0/grok-bot-slack.git
-cd grok-bot-slack
 npm install
 npm start
 ```
@@ -150,7 +155,8 @@ Each mention or DM is one `POST` to the webhook URL with `Authorization: Bearer 
 `kind` is `mention` (a channel mention) or `dm`. `thread_ts` is `null` for a top-level DM,
 where the reply goes into the DM itself. `context` holds up to 20 earlier messages, trimmed
 from the oldest end so that `text` and `context` together stay within about 4,000
-characters, the limit Grok's staff have given for a webhook call.
+characters, the limit Grok's staff have given for a webhook call. If the newest earlier
+message is too long on its own, it is cut short.
 
 ## Good to know
 
