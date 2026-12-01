@@ -167,8 +167,8 @@ message is too long on its own, it is cut short.
   runs an hour per routine and 300 an hour across all routines.
 - **The runs show up in the Grok app.** Each run, and the bot's reply, appears in that bot's
   chat in the Grok Bot app.
-- **Mention the bot every time in channels.** It only sees channel messages that mention it.
-  DMs don't need a mention.
+- **Mention the bot every time in channels and group DMs.** It only sees messages there that
+  mention it, even in a thread it has already replied in. 1:1 DMs don't need a mention.
 - **Bots ignore other bots,** including each other, so two bots can't keep replying to each
   other.
 - **Approval prompts.** If Grok asks you in the app to approve the bot's Slack post, approve

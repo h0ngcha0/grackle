@@ -17,6 +17,7 @@ oauth_config:
       - im:history # hear DMs and read earlier DM messages
       - channels:history # read the thread or channel around a mention
       - groups:history # the same, in private channels
+      - mpim:history # the same, in group DMs
       - users:read # show people's names instead of user IDs
       - reactions:write # add 👀 when a message is picked up
       - chat:write # lets the Grok Bot post its replies as this app
