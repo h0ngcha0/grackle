@@ -1,0 +1,194 @@
+# grok-bot-slack
+
+Bring your personal Grok Bots into Slack as their own teammates. Each bot gets its own
+@handle, avatar and DMs, keeps its persona, memory and connected apps, and answers in the
+thread where it was asked.
+
+This relay works with the Grok Bot you already have on a personal plan, through the bot's
+webhook routines.
+
+```
+ Slack                         grok-bot-slack                    Grok Bot (cloud)
+ ─────                         ──────────────                    ────────────────
+ "@Allen any news?"  ───────▶  adds 👀, collects the thread,  ──▶ Allen's webhook routine runs
+                               calls Allen's webhook              with his memory and apps
+ Allen replies in the thread  ◀──────── chat.postMessage with the Allen Slack app's token
+```
+
+The relay owns the Slack side: one Slack app per bot, connected over Socket Mode. When
+someone mentions a bot or DMs it, the relay forwards the message, with the earlier messages
+of the thread or DM as context, to that bot's webhook routine. The Grok Bot then posts its
+answer back to Slack itself, as its own Slack app.
+
+## What you need
+
+- A Grok plan that includes Grok Bot (Premium, Super or Ultra on The X Subscription, or a
+  linked legacy SuperGrok or X Premium+ plan).
+- A Slack workspace where you can create apps. The free Slack plan allows 10 apps, so up to
+  10 bots.
+- An always-on machine with Node.js 22.18+ or Docker.
+
+## Where to run it
+
+Socket Mode only makes outgoing connections, so there is no public URL, port forwarding or
+TLS to set up, and the heavy lifting happens in Grok's cloud. The relay must be running to
+hear Slack, though: mentions sent while it is offline are missed. Your laptop is fine for
+trying it out. For everyday use, run it on any small always-on machine: a cheap VPS, a home
+server or a Raspberry Pi.
+
+## Set up a bot
+
+Repeat these steps for every Grok Bot you want in Slack. The examples use a bot named Allen.
+
+### 1. Create its Slack app
+
+1. Go to [api.slack.com/apps](https://api.slack.com/apps) → **Create New App** → **From a
+   manifest**, pick your workspace and paste [`slack-app-manifest.yaml`](slack-app-manifest.yaml).
+   Replace `Allen` with your bot's name.
+2. **Basic Information** → **App-Level Tokens** → **Generate Token and Scopes**, add the
+   `connections:write` scope and generate. This `xapp-…` token is the `slackAppToken`.
+3. **Install App** → install it to your workspace. The **Bot User OAuth Token** (`xoxb-…`)
+   is the `slackBotToken`.
+4. Optional: under **Basic Information** → **Display Information**, give the app the same
+   picture as your Grok Bot.
+
+### 2. Give the Grok Bot a webhook routine
+
+1. In the Grok Bot app, ask Allen to save a secret named `SLACK_BOT_TOKEN`, and paste the
+   `xoxb-…` token when he asks for it.
+2. Create a routine for Allen with a **webhook** trigger, and use the
+   [routine prompt](#routine-prompt) below as its instruction.
+3. Open the routine's details. The webhook URL is the `webhookUrl` and its key is the
+   `webhookKey`.
+
+### 3. Add it to `bots.json`
+
+```bash
+cp bots.example.json bots.json
+```
+
+Fill in one entry per bot. `allowedUsers` is a list of Slack member IDs that may talk to the
+bot (Slack profile → ⋮ → **Copy member ID**). Leave it empty to let everyone in the
+workspace talk to it.
+
+### 4. Invite it to channels
+
+DMs work right away. To use a bot in a channel, run `/invite @Allen` there and mention it.
+
+## Run it
+
+### On your machine
+
+```bash
+git clone https://github.com/h0ngcha0/grok-bot-slack.git
+cd grok-bot-slack
+npm install
+npm start
+```
+
+`npm start -- --config path/to/bots.json` reads the config from somewhere else.
+
+### On a server, with Docker
+
+```bash
+docker build -t grok-bot-slack .
+docker run -d --name grok-bot-slack --restart unless-stopped \
+  -v "$PWD/bots.json:/config/bots.json:ro" grok-bot-slack
+```
+
+The container runs as user ID 1000, so that user needs to be able to read `bots.json`. Check
+the logs with `docker logs -f grok-bot-slack`, and run `docker restart grok-bot-slack` after
+editing `bots.json`.
+
+## Routine prompt
+
+Paste this as the routine's instruction, and replace the two placeholders in the last
+paragraph with your own name and Slack member ID.
+
+```text
+This routine runs when someone mentions you or sends you a DM in Slack. The webhook's JSON
+body has:
+- user_name and user: who wrote to you (their name and Slack member ID)
+- text: their message
+- context: the earlier messages in that conversation, oldest first
+- channel and thread_ts: where your reply goes
+
+1. Write your reply the way you normally would. Use Slack formatting: *bold*, _italic_,
+   bullet lists and <https://example.com|links>, but no # headings.
+2. Post it with the Slack Web API, using the SLACK_BOT_TOKEN secret:
+     POST https://slack.com/api/chat.postMessage
+     Authorization: Bearer <SLACK_BOT_TOKEN>
+     Content-Type: application/json; charset=utf-8
+     {"channel": <channel>, "thread_ts": <thread_ts>, "text": <your reply>}
+   Leave out thread_ts when it is null. Check that the response says "ok": true.
+3. Always post a reply, even if it is only to say you can't help.
+
+Only <YOUR NAME> (Slack member ID <YOUR MEMBER ID>) may ask you to use my private apps, such
+as email, calendar or files, or to act on my behalf. For anyone else, answer from what you
+know and from the conversation, and don't share private details.
+```
+
+## What the routine receives
+
+Each mention or DM is one `POST` to the webhook URL with `Authorization: Bearer <webhookKey>`:
+
+```json
+{
+  "bot": "Allen",
+  "kind": "mention",
+  "channel": "C0123ABCD",
+  "thread_ts": "1730000000.000100",
+  "user": "U0123ABCD",
+  "user_name": "Jane",
+  "text": "@Allen what do you think?",
+  "context": "Bob: @Jane can you check the numbers?\nSimon: Numbers look fine"
+}
+```
+
+`kind` is `mention` (a channel mention) or `dm`. `thread_ts` is `null` for a top-level DM,
+where the reply goes into the DM itself. `context` holds up to 20 earlier messages, trimmed
+from the oldest end so that `text` and `context` together stay within about 4,000
+characters, the limit Grok's staff have given for a webhook call.
+
+## Good to know
+
+- **Replies take a while.** Every message starts a new routine run, which is slower than live
+  chat and can start a few minutes late when Grok is busy. The 👀 reaction shows the message
+  was picked up.
+- **It uses your Grok usage.** Every run counts against your plan's usage. Grok allows 200
+  runs an hour per routine and 300 an hour across all routines.
+- **The runs show up in the Grok app.** Each run, and the bot's reply, appears in that bot's
+  chat in the Grok Bot app.
+- **Mention the bot every time in channels.** It only sees channel messages that mention it.
+  DMs don't need a mention.
+- **Bots ignore other bots,** including each other, so two bots can't keep replying to each
+  other.
+- **Approval prompts.** If Grok asks you in the app to approve the bot's Slack post, approve
+  it there. Approval requests from background runs expire after 30 minutes.
+
+## Security and terms
+
+- `bots.json` holds your Slack tokens and webhook keys. Keep it private; it is git-ignored.
+- Anyone who can message a bot can start a run on your Grok account. Use `allowedUsers` to
+  limit who can, and keep the last paragraph of the routine prompt so other people can't use
+  your private apps through the bot.
+- The relay doesn't log message text.
+- Grok's consumer terms say you may not make your account available to anyone else. Letting
+  teammates talk to a bot on your personal plan is a grey area; the official way to do this
+  is a Team plan with Team Bots. Use this at your own risk.
+
+This project is not affiliated with SpaceX Super Intelligence (xAI), Grok or Slack.
+
+## Development
+
+```bash
+npm install
+npm test
+npm run typecheck
+```
+
+The code runs as TypeScript directly on Node.js 22.18+, without a build step.
+
+## License
+
+[MIT](LICENSE)
