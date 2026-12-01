@@ -65,6 +65,7 @@ test("forwards people, not bots or edits, and respects allowedUsers", () => {
   assert.equal(shouldForward(bot, msg), true);
   assert.equal(shouldForward(bot, { ...msg, bot_id: "B1" }), false);
   assert.equal(shouldForward(bot, { ...msg, subtype: "message_changed" }), false);
+  assert.equal(shouldForward(bot, { ...msg, edited: { user: "U1", ts: "1.1" } }), false);
   assert.equal(shouldForward(bot, { ...msg, subtype: "file_share" }), true);
   assert.equal(shouldForward({ ...bot, allowedUsers: ["U2"] }, msg), false);
 });

@@ -17,6 +17,7 @@ export type SlackMessage = {
   user?: string;
   bot_id?: string;
   subtype?: string;
+  edited?: unknown;
   text?: string;
 };
 
@@ -68,6 +69,8 @@ export function createApp(bot: Bot): App {
 export function shouldForward(bot: Bot, msg: SlackMessage): msg is SlackMessage & { user: string } {
   // Ignoring bots, including the other relayed Grok Bots, keeps them from talking to each other forever.
   if (!msg.user || msg.bot_id) return false;
+  // Slack resends a mention when it is edited; forwarding it again would start a second run.
+  if (msg.edited) return false;
   if (msg.subtype && msg.subtype !== "file_share") return false;
   return bot.allowedUsers.length === 0 || bot.allowedUsers.includes(msg.user);
 }
