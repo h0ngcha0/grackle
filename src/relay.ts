@@ -71,7 +71,8 @@ export function shouldForward(bot: Bot, msg: SlackMessage): msg is SlackMessage 
   if (!msg.user || msg.bot_id) return false;
   // Slack resends a mention when it is edited; forwarding it again would start a second run.
   if (msg.edited) return false;
-  if (msg.subtype && msg.subtype !== "file_share") return false;
+  // A person's message has no subtype, or one of these two.
+  if (msg.subtype && msg.subtype !== "file_share" && msg.subtype !== "thread_broadcast") return false;
   return bot.allowedUsers.length === 0 || bot.allowedUsers.includes(msg.user);
 }
 
