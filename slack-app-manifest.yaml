@@ -32,3 +32,4 @@ settings:
   org_deploy_enabled: false
   socket_mode_enabled: true
   token_rotation_enabled: false
+  app_level_token_rotation_enabled: false # rotating tokens expire in 12 hours; the relay can't refresh them

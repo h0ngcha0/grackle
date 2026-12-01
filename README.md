@@ -53,7 +53,9 @@ Repeat these steps for every Grok Bot you want in Slack. The examples use a bot 
    manifest**, pick your workspace and paste [`slack-app-manifest.yaml`](slack-app-manifest.yaml).
    Replace `Allen` with your bot's name.
 2. **Basic Information** → **App-Level Tokens** → **Generate Token and Scopes**, add the
-   `connections:write` scope and generate. This `xapp-…` token is the `slackAppToken`.
+   `connections:write` scope and generate. This `xapp-…` token is the `slackAppToken`. If it
+   starts with `xoxe.xapp-` instead, token rotation is on and the token expires in 12 hours:
+   turn rotation off under **App-Level Tokens** and generate a new one.
 3. **Install App** → install it to your workspace. The **Bot User OAuth Token** (`xoxb-…`)
    is the `slackBotToken`.
 4. Optional: under **Basic Information** → **Display Information**, give the app the same

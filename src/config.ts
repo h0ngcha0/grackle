@@ -43,6 +43,11 @@ function parseBot(entry: unknown, index: number): Bot {
   // The prefixes catch the most common setup mistake: pasting the wrong token or URL.
   const string = (key: string, prefix = ""): string => {
     const value = fields[key];
+    if (typeof value === "string" && value.startsWith("xoxe.")) {
+      throw new Error(
+        `${where}.${key} is a rotating Slack token, which expires after 12 hours. Turn off token rotation for the Slack app and create a new token.`,
+      );
+    }
     if (typeof value !== "string" || !value.startsWith(prefix) || value.length === prefix.length) {
       throw new Error(`${where}.${key} must be a string${prefix ? ` starting with "${prefix}"` : ""}`);
     }

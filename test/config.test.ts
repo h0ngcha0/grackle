@@ -26,6 +26,7 @@ test("rejects swapped tokens and non-https webhooks", () => {
   assert.throws(() => parseConfig([{ ...allen, slackAppToken: "xoxb-1" }]), /bots\[0\]\.slackAppToken .* "xapp-"/);
   assert.throws(() => parseConfig([{ ...allen, webhookUrl: "http://example.com" }]), /webhookUrl/);
   assert.throws(() => parseConfig([{ ...allen, webhookKey: "" }]), /webhookKey/);
+  assert.throws(() => parseConfig([{ ...allen, slackAppToken: "xoxe.xapp-1" }]), /slackAppToken is a rotating Slack token/);
 });
 
 test("rejects duplicate bot names", () => {
