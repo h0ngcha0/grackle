@@ -21,16 +21,18 @@ const bot: Bot = {
 function fakeSlack(earlier: object[]) {
   const posts: object[] = [];
   const reactions: object[] = [];
+  const pages: unknown[][] = [];
   const client = {
     reactions: { add: async (args: object) => reactions.push(args) },
     chat: { postMessage: async (args: object) => posts.push(args) },
     users: { info: async ({ user }: { user: string }) => ({ user: { profile: { display_name: NAMES[user] } } }) },
-    conversations: {
-      replies: async () => ({ messages: earlier }),
-      history: async () => ({ messages: earlier }),
+    conversations: { history: async () => ({ messages: earlier }) },
+    async *paginate(method: string, args: object) {
+      pages.push([method, args]);
+      yield { messages: earlier };
     },
   } as unknown as webApi.WebClient;
-  return { client, posts, reactions };
+  return { client, posts, reactions, pages };
 }
 
 async function fakeWebhook(t: TestContext, status = 200) {
@@ -101,6 +103,9 @@ test("forwards a thread mention with readable names and earlier thread messages"
     text: "@Allen what do you think?",
     context: "Bob: @Jane can you check the numbers?\nSimon: Numbers look fine",
   });
+  assert.deepEqual(slack.pages, [
+    ["conversations.replies", { channel: "C1", ts: "1730000000.000100", latest: "1730000000.000300", limit: 200 }],
+  ]);
   assert.deepEqual(slack.reactions, [{ channel: "C1", timestamp: "1730000000.000300", name: "eyes" }]);
   assert.deepEqual(slack.posts, []);
 });

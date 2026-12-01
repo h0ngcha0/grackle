@@ -174,11 +174,11 @@ export function nameLookup(client: WebClient): NameOf {
 }
 
 async function earlierMessages(client: WebClient, msg: SlackMessage): Promise<EarlierMessage[]> {
-  let messages: EarlierMessage[];
+  let messages: EarlierMessage[] = [];
   if (msg.thread_ts) {
-    // Replies come oldest first, so fetch a full page and keep the tail.
-    const res = await client.conversations.replies({ channel: msg.channel, ts: msg.thread_ts, limit: 200 });
-    messages = res.messages ?? [];
+    // Replies come oldest first, so read every page up to the mention and keep the tail.
+    const pages = client.paginate("conversations.replies", { channel: msg.channel, ts: msg.thread_ts, latest: msg.ts, limit: 200 });
+    for await (const page of pages) messages.push(...((page as { messages?: EarlierMessage[] }).messages ?? []));
   } else {
     const res = await client.conversations.history({ channel: msg.channel, latest: msg.ts, limit: CONTEXT_MESSAGES });
     messages = (res.messages ?? []).toReversed();
