@@ -26,6 +26,9 @@ settings:
     bot_events:
       - app_mention
       - message.im
+      - message.channels # read along in channels, for bots with "listen"
+      - message.groups # the same, in private channels
+      - message.mpim # the same, in group DMs
   org_deploy_enabled: false
   socket_mode_enabled: true
   token_rotation_enabled: false

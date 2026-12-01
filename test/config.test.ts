@@ -10,9 +10,11 @@ const allen = {
   webhookKey: "key",
 };
 
-test("parses bots and defaults allowedUsers to everyone", () => {
+test("parses bots and defaults to everyone, mentions only", () => {
   const [bot] = parseConfig([allen]);
-  assert.deepEqual(bot, { ...allen, allowedUsers: [] });
+  assert.deepEqual(bot, { ...allen, allowedUsers: [], listen: false });
+  assert.equal(parseConfig([{ ...allen, listen: true }])[0].listen, true);
+  assert.throws(() => parseConfig([{ ...allen, listen: "yes" }]), /bots\[0\]\.listen must be true or false/);
 });
 
 test("rejects an empty or non-array config", () => {

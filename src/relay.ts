@@ -8,6 +8,9 @@ type Log = Pick<Logger, "info" | "warn" | "error">;
 const MAX_TEXT_CHARS = 4000;
 const CONTEXT_MESSAGES = 20;
 const WEBHOOK_TIMEOUT_MS = 15_000;
+// A listening bot gets one run per lull in a conversation, not one per message.
+const CHAT_QUIET_MS = 2 * 60_000;
+const CHAT_MAX_WAIT_MS = 10 * 60_000;
 const MENTION = /<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g;
 
 export type SlackMessage = {
@@ -32,9 +35,10 @@ type EarlierMessage = {
 
 export type Payload = {
   bot: string;
-  kind: "mention" | "dm";
+  /** mention and dm: someone wrote to the bot. chat: the bot is reading along and decides whether to reply. */
+  kind: "mention" | "dm" | "chat";
   channel: string;
-  /** Pass to chat.postMessage as thread_ts. Null means reply at the top level of the DM. */
+  /** Pass to chat.postMessage as thread_ts. Null means reply at the top level of the conversation. */
   thread_ts: string | null;
   user: string;
   user_name: string;
@@ -54,13 +58,28 @@ export function createApp(bot: Bot): App {
     deferInitialization: true,
   });
   const nameOf = nameLookup(app.client);
+  const chats = batcher(CHAT_QUIET_MS, CHAT_MAX_WAIT_MS, (msg) =>
+    relay(bot, app.client, nameOf, msg, "chat", app.logger).catch((err: Error) =>
+      app.logger.error(`${bot.name}: couldn't relay a conversation: ${err.message}`),
+    ),
+  );
 
   app.event("app_mention", async ({ event, client, logger }) => {
+    if (!shouldForward(bot, event)) return;
+    // The mention gets its own run, which already sees the messages a waiting batch would send.
+    chats.cancel(event);
     await relay(bot, client, nameOf, event, "mention", logger);
   });
-  // Channel messages only reach the bot through app_mention; here we only take DMs.
-  app.message(async ({ message, client, logger }) => {
-    if (message.channel_type === "im") await relay(bot, client, nameOf, message, "dm", logger);
+  app.message(async ({ message, client, logger, context }) => {
+    if (message.channel_type === "im") return relay(bot, client, nameOf, message, "dm", logger);
+    const msg: SlackMessage = message;
+    if (!bot.listen || !shouldForward(bot, msg)) return;
+    const text = msg.text ?? "";
+    // A message that mentions the bot also arrives as app_mention, and is answered there.
+    if (text.includes(`<@${context.botUserId}>`)) return;
+    // A message for someone else hands the conversation to them, so the bot steps back.
+    if (/<@[UW]/.test(text)) chats.cancel(msg);
+    else chats.add(msg);
   });
 
   return app;
@@ -87,15 +106,24 @@ export async function relay(
   if (!shouldForward(bot, msg)) return;
   const threadTs = kind === "mention" ? (msg.thread_ts ?? msg.ts) : (msg.thread_ts ?? null);
 
-  // Grok Bot runs take a while, so show right away that the message was picked up.
-  await client.reactions
-    .add({ channel: msg.channel, timestamp: msg.ts, name: "eyes" })
-    .catch((err: Error) => log.warn(`${bot.name}: couldn't add reaction: ${err.message}`));
+  // Grok Bot runs take a while, so show right away that a message to the bot was picked up.
+  if (kind !== "chat") {
+    await client.reactions
+      .add({ channel: msg.channel, timestamp: msg.ts, name: "eyes" })
+      .catch((err: Error) => log.warn(`${bot.name}: couldn't add reaction: ${err.message}`));
+  }
 
   let context: string[] = [];
+  let text = msg.text ?? "";
   try {
-    const earlier = await earlierMessages(client, msg);
-    context = await Promise.all(earlier.map((m) => contextLine(m, nameOf)));
+    const messages = await conversation(client, msg, kind);
+    if (kind === "chat") {
+      // The batch waited minutes, so send the message as it reads now, or nothing if it was deleted.
+      const latest = messages.find((m) => m.ts === msg.ts);
+      if (!latest) return;
+      text = latest.text ?? "";
+    }
+    context = await Promise.all(messages.map((m) => contextLine(m, nameOf)));
   } catch (err) {
     log.warn(`${bot.name}: couldn't read conversation context: ${(err as Error).message}`);
   }
@@ -108,7 +136,7 @@ export async function relay(
       thread_ts: threadTs,
       user: msg.user,
       user_name: await nameOf(msg.user),
-      text: await readable(msg.text ?? "", nameOf),
+      text: await readable(text, nameOf),
     },
     context,
   );
@@ -119,12 +147,49 @@ export async function relay(
   } catch (err) {
     const reason = (err as Error).message;
     log.error(`${bot.name}: webhook failed: ${reason}`);
+    // Nobody asked the bot anything in a chat run, so the conversation needn't hear about it.
+    if (kind === "chat") return;
     await client.chat.postMessage({
       channel: msg.channel,
       thread_ts: threadTs ?? undefined,
       text: `:warning: Couldn't pass this on to ${bot.name} on Grok (${reason}). Try again in a bit.`,
     });
   }
+}
+
+/** Calls send with a conversation's latest message once it has been quiet for quietMs, or maxWaitMs after its first. */
+export function batcher(quietMs: number, maxWaitMs: number, send: (msg: SlackMessage) => unknown) {
+  const pending = new Map<string, { timer: NodeJS.Timeout; since: number; ts: string }>();
+  const keyOf = (msg: SlackMessage) => `${msg.channel}:${msg.thread_ts ?? ""}`;
+  const drop = (key: string) => {
+    clearTimeout(pending.get(key)?.timer);
+    pending.delete(key);
+  };
+  // A thread on the message a channel batch is waiting to send sees that message too, so it takes over.
+  const dropParent = (msg: SlackMessage) => {
+    const parent = `${msg.channel}:`;
+    if (msg.thread_ts && pending.get(parent)?.ts === msg.thread_ts) drop(parent);
+  };
+
+  const cancel = (msg: SlackMessage) => {
+    dropParent(msg);
+    drop(keyOf(msg));
+  };
+  const add = (msg: SlackMessage) => {
+    dropParent(msg);
+    const key = keyOf(msg);
+    const since = pending.get(key)?.since ?? Date.now();
+    drop(key);
+    const timer = setTimeout(
+      () => {
+        pending.delete(key);
+        send(msg);
+      },
+      Math.min(quietMs, since + maxWaitMs - Date.now()),
+    );
+    pending.set(key, { timer, since, ts: msg.ts });
+  };
+  return { add, cancel };
 }
 
 /** Keeps the newest context lines that fit next to the message text. */
@@ -173,18 +238,22 @@ export function nameLookup(client: WebClient): NameOf {
   };
 }
 
-async function earlierMessages(client: WebClient, msg: SlackMessage): Promise<EarlierMessage[]> {
+/** Oldest first: the messages before msg, or for a chat run the conversation up to now, msg included. */
+async function conversation(client: WebClient, msg: SlackMessage, kind: Payload["kind"]): Promise<EarlierMessage[]> {
+  // A chat run reads up to now, so it also sees what was said while its batch waited.
+  const chat = kind === "chat";
+  const latest = chat ? undefined : msg.ts;
   let messages: EarlierMessage[] = [];
   if (msg.thread_ts) {
-    // Replies come oldest first, so read every page up to the mention and keep the tail.
-    const pages = client.paginate("conversations.replies", { channel: msg.channel, ts: msg.thread_ts, latest: msg.ts, limit: 200 });
+    // Replies come oldest first, so read every page and keep the tail.
+    const pages = client.paginate("conversations.replies", { channel: msg.channel, ts: msg.thread_ts, latest, limit: 200 });
     for await (const page of pages) messages.push(...((page as { messages?: EarlierMessage[] }).messages ?? []));
   } else {
-    const res = await client.conversations.history({ channel: msg.channel, latest: msg.ts, limit: CONTEXT_MESSAGES });
+    const res = await client.conversations.history({ channel: msg.channel, latest, limit: CONTEXT_MESSAGES });
     messages = (res.messages ?? []).toReversed();
   }
   // Slack timestamps have a fixed width, so string order is time order.
-  return messages.filter((m) => m.ts !== undefined && m.ts < msg.ts).slice(-CONTEXT_MESSAGES);
+  return messages.filter((m) => m.ts !== undefined && (chat || m.ts < msg.ts)).slice(-CONTEXT_MESSAGES);
 }
 
 async function contextLine(m: EarlierMessage, nameOf: NameOf): Promise<string> {

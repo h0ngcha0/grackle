@@ -13,6 +13,7 @@
     "slackAppToken": "xapp-simon-app-token",
     "webhookUrl": "https://simon-routine-webhook-url",
     "webhookKey": "simon-routine-webhook-key",
-    "allowedUsers": ["U0123ABCD"]
+    "allowedUsers": ["U0123ABCD"],
+    "listen": true
   }
 ]

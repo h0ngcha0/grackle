@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import type { webApi } from "@slack/bolt";
 import type { Bot } from "../src/config.ts";
-import { buildPayload, nameLookup, relay, shouldForward, type SlackMessage } from "../src/relay.ts";
+import { batcher, buildPayload, nameLookup, type Payload, relay, shouldForward, type SlackMessage } from "../src/relay.ts";
 
 const NAMES: Record<string, string> = { U1: "Jane", U2: "Bob", UALLEN: "Allen" };
 const quiet = { info() {}, warn() {}, error() {} };
@@ -16,6 +16,7 @@ const bot: Bot = {
   webhookUrl: "",
   webhookKey: "secret",
   allowedUsers: [],
+  listen: false,
 };
 
 function fakeSlack(earlier: object[]) {
@@ -50,7 +51,7 @@ async function fakeWebhook(t: TestContext, status = 200) {
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/hook`, requests };
 }
 
-async function send(client: webApi.WebClient, url: string, msg: SlackMessage, kind: "mention" | "dm") {
+async function send(client: webApi.WebClient, url: string, msg: SlackMessage, kind: Payload["kind"]) {
   await relay({ ...bot, webhookUrl: url }, client, nameLookup(client), msg, kind, quiet);
 }
 
@@ -134,4 +135,82 @@ test("tells the thread when the Grok Bot webhook fails", async (t) => {
   assert.equal(post.channel, "C1");
   assert.equal(post.thread_ts, "1730000000.000100");
   assert.match(post.text, /Couldn't pass this on to Allen on Grok \(HTTP 429: Automation run rate limit exceeded\)/);
+});
+
+test("sends a chat run with the conversation up to now, without a reaction or a failure post", async (t) => {
+  const webhook = await fakeWebhook(t, 429);
+  const newestFirst = [
+    { ts: "1730000000.000300", bot_id: "B9", bot_profile: { name: "Simon" }, text: "Try Acme Law" },
+    { ts: "1730000000.000200", user: "U1", text: "Any recs? It's for a deal", edited: { user: "U1", ts: "1730000000.000250" } },
+    { ts: "1730000000.000100", user: "U2", text: "Who knows a good lawyer?" },
+  ];
+  const slack = fakeSlack(newestFirst);
+  await send(slack.client, webhook.url, { channel: "G1", ts: "1730000000.000200", user: "U1", text: "Any recs?" }, "chat");
+
+  const body = webhook.requests[0].body as { kind: string; thread_ts: unknown; text: string; context: string };
+  assert.equal(body.kind, "chat");
+  assert.equal(body.thread_ts, null);
+  assert.equal(body.text, "Any recs? It's for a deal");
+  assert.equal(body.context, "Bob: Who knows a good lawyer?\nJane: Any recs? It's for a deal\nSimon: Try Acme Law");
+  assert.deepEqual(slack.reactions, []);
+  assert.deepEqual(slack.posts, []);
+});
+
+test("skips a chat run whose message was deleted while it waited", async (t) => {
+  const webhook = await fakeWebhook(t);
+  const slack = fakeSlack([{ ts: "1730000000.000100", user: "U2", text: "Who knows a good lawyer?" }]);
+  await send(slack.client, webhook.url, { channel: "G1", ts: "1730000000.000200", user: "U1", text: "Any recs?" }, "chat");
+  assert.equal(webhook.requests.length, 0);
+});
+
+test("batches a conversation until it goes quiet, but no longer than the max wait", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const sent: string[] = [];
+  const chats = batcher(120_000, 600_000, (msg) => sent.push(msg.ts));
+  const msg = (ts: string) => ({ channel: "C1", ts, user: "U1" });
+
+  chats.add(msg("1"));
+  t.mock.timers.tick(60_000);
+  chats.add(msg("2"));
+  t.mock.timers.tick(119_999);
+  assert.deepEqual(sent, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(sent, ["2"]);
+
+  // A message every minute never leaves two quiet minutes, so the max wait sends the batch.
+  for (let i = 0; i < 10; i++) {
+    chats.add(msg(`busy${i}`));
+    t.mock.timers.tick(60_000);
+  }
+  assert.deepEqual(sent, ["2", "busy9"]);
+});
+
+test("batches threads separately, but a thread on the waiting message takes it over", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const sent: string[] = [];
+  const chats = batcher(120_000, 600_000, (msg) => sent.push(msg.ts));
+
+  chats.add({ channel: "C1", ts: "1", user: "U1" });
+  chats.add({ channel: "C1", ts: "2", user: "U1" });
+  chats.add({ channel: "C1", ts: "3", thread_ts: "1", user: "U1" });
+  t.mock.timers.tick(120_000);
+  assert.deepEqual(sent.toSorted(), ["2", "3"]);
+
+  chats.add({ channel: "C1", ts: "4", user: "U1" });
+  chats.add({ channel: "C1", ts: "5", thread_ts: "4", user: "U1" });
+  t.mock.timers.tick(120_000);
+  assert.deepEqual(sent.toSorted(), ["2", "3", "5"]);
+});
+
+test("drops a batch when the bot is mentioned in it, or in a thread on its waiting message", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const sent: string[] = [];
+  const chats = batcher(120_000, 600_000, (msg) => sent.push(msg.ts));
+
+  chats.add({ channel: "C1", ts: "1", user: "U1" });
+  chats.cancel({ channel: "C1", ts: "2", user: "U1" });
+  chats.add({ channel: "C2", ts: "3", user: "U1" });
+  chats.cancel({ channel: "C2", ts: "4", thread_ts: "3", user: "U1" });
+  t.mock.timers.tick(600_000);
+  assert.deepEqual(sent, []);
 });

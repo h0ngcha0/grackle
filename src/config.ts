@@ -8,6 +8,8 @@ export type Bot = {
   webhookKey: string;
   /** Slack user IDs allowed to talk to this bot. Empty means everyone in the workspace. */
   allowedUsers: string[];
+  /** Read along in its channels and group DMs and decide when to speak up, not only when mentioned. */
+  listen: boolean;
 };
 
 export function loadConfig(path: string): Bot[] {
@@ -51,6 +53,8 @@ function parseBot(entry: unknown, index: number): Bot {
   if (!Array.isArray(allowedUsers) || !allowedUsers.every((id) => typeof id === "string")) {
     throw new Error(`${where}.allowedUsers must be an array of Slack user IDs`);
   }
+  const listen = fields.listen ?? false;
+  if (typeof listen !== "boolean") throw new Error(`${where}.listen must be true or false`);
 
   return {
     name: string("name"),
@@ -59,5 +63,6 @@ function parseBot(entry: unknown, index: number): Bot {
     webhookUrl: string("webhookUrl", "https://"),
     webhookKey: string("webhookKey"),
     allowedUsers,
+    listen,
   };
 }
