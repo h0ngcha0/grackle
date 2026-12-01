@@ -136,7 +136,10 @@ export function buildPayload(fields: Omit<Payload, "context">, contextLines: str
     start--;
     budget -= contextLines[start].length + 1;
   }
-  return { ...fields, text, context: contextLines.slice(start).join("\n") };
+  let context = contextLines.slice(start).join("\n");
+  // A newest message too long to fit on its own, like a pasted log, is cut instead of dropped.
+  if (start === contextLines.length && start > 0) context = contextLines[start - 1].slice(0, budget);
+  return { ...fields, text, context };
 }
 
 export async function postWebhook(bot: Bot, payload: Payload): Promise<void> {

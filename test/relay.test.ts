@@ -76,6 +76,9 @@ test("buildPayload keeps the newest context that fits in 4,000 characters", () =
   const lines = [`old: ${"a".repeat(1500)}`, `mid: ${"b".repeat(1500)}`, `new: ${"c".repeat(1000)}`];
   assert.equal(buildPayload(fields, lines).context, `${lines[1]}\n${lines[2]}`);
 
+  const pastedLog = `Bob: ${"l".repeat(5000)}`;
+  assert.equal(buildPayload(fields, ["old: hi", pastedLog]).context, pastedLog.slice(0, 3000));
+
   const long = buildPayload({ ...fields, text: "x".repeat(5000) }, lines);
   assert.equal(long.text.length, 4000);
   assert.equal(long.context, "");
