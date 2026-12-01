@@ -45,7 +45,13 @@ export type Payload = {
 export type NameOf = (userId: string) => Promise<string>;
 
 export function createApp(bot: Bot): App {
-  const app = new App({ token: bot.slackBotToken, appToken: bot.slackAppToken, socketMode: true });
+  // Deferred so a bad bot token surfaces from app.init() instead of as an unhandled rejection.
+  const app = new App({
+    token: bot.slackBotToken,
+    appToken: bot.slackAppToken,
+    socketMode: true,
+    deferInitialization: true,
+  });
   const nameOf = nameLookup(app.client);
 
   app.event("app_mention", async ({ event, client, logger }) => {
