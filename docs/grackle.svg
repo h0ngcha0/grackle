@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="chibi-badge" cx="50%" cy="42%" r="60%">
+      <stop offset="0" stop-color="#f7f5ff"/>
+      <stop offset="1" stop-color="#dcd4ff"/>
+    </radialGradient>
+    <radialGradient id="chibi-head" cx="38%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#4a5ad0"/>
+      <stop offset="0.4" stop-color="#271e62"/>
+      <stop offset="1" stop-color="#110d22"/>
+    </radialGradient>
+    <linearGradient id="chibi-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f2670"/>
+      <stop offset="1" stop-color="#15112b"/>
+    </linearGradient>
+    <linearGradient id="chibi-sheen" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#2fd0b4"/>
+      <stop offset="1" stop-color="#8f7bff"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="120" cy="120" r="112" fill="url(#chibi-badge)" stroke="#c3b6fa" stroke-width="3"/>
+
+  <g stroke="#120f24" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- keel tail: widens to a rounded tip, lighter half shows the fold -->
+    <path d="M90 136 L42 74 C32 64 4 92 14 102 L78 148 Z" fill="#1b1538" stroke="none"/>
+    <path d="M84 142 L24 84 C16 90 10 98 14 102 L78 148 Z" fill="#3a2f8c" stroke="none"/>
+    <path d="M90 136 L42 74 C32 64 4 92 14 102 L78 148 Z" fill="none"/>
+    <!-- body -->
+    <ellipse cx="116" cy="150" rx="52" ry="36" fill="url(#chibi-body)"/>
+    <!-- head -->
+    <circle cx="122" cy="90" r="56" fill="url(#chibi-head)"/>
+    <!-- beak, slightly open -->
+    <path d="M170 82 Q198 84 222 97 L172 96 Z" fill="#2c2a3c"/>
+    <path d="M172 101 L212 102 Q194 110 170 108 Z" fill="#2c2a3c"/>
+    <path d="M172 96 L222 97 L212 102 L172 101 Z" fill="#ff7aa2" stroke-width="3"/>
+  </g>
+
+  <!-- iridescent sheen -->
+  <path d="M78 78 Q86 52 112 42" fill="none" stroke="url(#chibi-sheen)" stroke-width="7" stroke-linecap="round" opacity="0.85"/>
+
+  <!-- eye -->
+  <circle cx="146" cy="82" r="19" fill="#ffd23f" stroke="#120f24" stroke-width="4"/>
+  <circle cx="150" cy="84" r="9" fill="#120f24"/>
+  <circle cx="153" cy="79" r="4" fill="#fff"/>
+  <circle cx="146" cy="89" r="2" fill="#fff"/>
+  <!-- cheek -->
+  <ellipse cx="140" cy="114" rx="10" ry="6" fill="#ff9cc0" opacity="0.85"/>
+
+  <!-- speech bubble -->
+  <path d="M66 146 H174 A32 32 0 0 1 174 210 H98 L54 228 L68 209 A32 32 0 0 1 66 146 Z" fill="#fff" stroke="#120f24" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="88" cy="178" r="10" fill="#5b47d6"/>
+  <circle cx="120" cy="178" r="10" fill="#5b47d6" opacity="0.7"/>
+  <circle cx="152" cy="178" r="10" fill="#5b47d6" opacity="0.45"/>
+
+  <!-- wings gripping the bubble -->
+  <g fill="url(#chibi-body)" stroke="#120f24" stroke-width="4" stroke-linejoin="round">
+    <path d="M144 130 C160 124 180 134 178 150 C178 158 170 161 166 156 C164 162 155 163 153 157 C149 161 141 158 142 150 Z"/>
+    <path d="M96 130 C80 124 60 134 62 150 C62 158 70 161 74 156 C76 162 85 163 87 157 C91 161 99 158 98 150 Z"/>
+  </g>
+</svg>
