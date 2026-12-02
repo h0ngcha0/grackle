@@ -86,7 +86,7 @@ try {
 }
 
 console.log("Add a Grok Bot to Slack. Keep Slack open in your browser and the Grok Bot app at hand.\n");
-const name = await ask("Bot name, as in Grok (for example Allen): ", (n) => !n && "Give the bot a name.");
+const name = await ask("Bot name, as people will see it in Slack (use its Grok name, e.g. Allen): ", (n) => !n && "Give the bot a name.");
 if (bots.some((b) => b.name === name) && !(await yes(`${configPath} already has ${name}. Replace it?`, false))) {
   process.exit(0);
 }
