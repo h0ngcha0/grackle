@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 export type Bot = {
   name: string;
@@ -81,6 +81,17 @@ function parseBot(entry: unknown, index: number): Bot {
     allowedUsers,
     listen,
   };
+}
+
+/** Adds a bot to the config file, or replaces the entry with its name, keeping the other bots as they are. */
+export function saveBot(path: string, bot: Bot): void {
+  const bots: unknown[] = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : [];
+  const index = bots.findIndex((b) => (b as { name?: unknown }).name === bot.name);
+  if (index === -1) bots.push(bot);
+  else bots[index] = bot;
+  parseConfig(bots);
+  // The file holds secrets, so only its owner may read a newly created one.
+  writeFileSync(path, `${JSON.stringify(bots, null, 2)}\n`, { mode: 0o600 });
 }
 
 /**

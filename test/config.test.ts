@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { parseConfig } from "../src/config.ts";
+import { type Bot, parseConfig, saveBot } from "../src/config.ts";
 
 const allen = {
   name: "Allen",
@@ -38,4 +41,31 @@ test("accepts a rotating app token only with what it takes to refresh it", () =>
 
 test("rejects duplicate bot names", () => {
   assert.throws(() => parseConfig([allen, allen]), /Duplicate bot name "Allen"/);
+});
+
+test("saveBot creates a private config, adds bots and replaces one in place", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "grackle-")), "bots.json");
+  const bot = (name: string, webhookKey = "key"): Bot => ({ ...allen, name, webhookKey, allowedUsers: [], listen: false });
+
+  saveBot(path, bot("Allen"));
+  assert.equal(statSync(path).mode & 0o777, 0o600);
+  writeFileSync(path, JSON.stringify([{ ...bot("Allen"), note: "kept" }]));
+  saveBot(path, bot("Simon"));
+  saveBot(path, bot("Allen", "new-key"));
+
+  const saved = JSON.parse(readFileSync(path, "utf8"));
+  assert.deepEqual(
+    saved.map((b: { name: string; webhookKey: string; note?: string }) => [b.name, b.webhookKey, b.note]),
+    [
+      ["Allen", "new-key", undefined],
+      ["Simon", "key", undefined],
+    ],
+  );
+});
+
+test("saveBot refuses to write a config the relay couldn't load", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "grackle-")), "bots.json");
+  writeFileSync(path, JSON.stringify([allen]));
+  assert.throws(() => saveBot(path, { ...allen, name: "Simon", webhookUrl: "http://x", allowedUsers: [], listen: false }), /webhookUrl/);
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), [allen]);
 });
