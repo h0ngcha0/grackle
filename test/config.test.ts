@@ -21,9 +21,9 @@ test("parses bots and defaults to everyone, mentions only", () => {
   assert.equal(parseConfig([{ ...allen, allowBots: false }])[0].allowBots, false);
 });
 
-test("rejects an empty or non-array config", () => {
-  assert.throws(() => parseConfig([]), /non-empty JSON array/);
-  assert.throws(() => parseConfig({ bots: [allen] }), /non-empty JSON array/);
+test("accepts a config with no bots, but not one that isn't an array", () => {
+  assert.deepEqual(parseConfig([]), []);
+  assert.throws(() => parseConfig({ bots: [allen] }), /JSON array of bots/);
 });
 
 test("rejects swapped tokens and non-https webhooks", () => {
@@ -40,8 +40,12 @@ test("accepts a rotating app token only with what it takes to refresh it", () =>
   assert.throws(() => parseConfig([{ ...allen, slackBotToken: "xoxe.xoxb-1" }]), /slackBotToken is a rotating token/);
 });
 
-test("rejects duplicate bot names", () => {
+test("rejects duplicate bot names, and two bots with the same refresh token", () => {
   assert.throws(() => parseConfig([allen, allen]), /Duplicate bot name "Allen"/);
+  const rotating = { ...allen, slackAppToken: "xoxe.xapp-1", slackAppRefreshToken: "xoxe-1", slackClientId: "1.2", slackClientSecret: "s" };
+  assert.throws(() => parseConfig([rotating, { ...rotating, name: "Simon" }]), /Two bots have the same slackAppRefreshToken/);
+  // Bots with fixed app tokens have no refresh token to share.
+  assert.equal(parseConfig([allen, { ...allen, name: "Simon" }]).length, 2);
 });
 
 test("saveBot creates a private config, adds bots and replaces one in place", () => {

@@ -57,7 +57,8 @@ export type Payload = {
 
 export type NameOf = (userId: string) => Promise<string>;
 
-export function createApp(bot: Bot): App {
+/** Once stopped is aborted, conversations still waiting to be relayed are dropped. */
+export function createApp(bot: Bot, stopped: AbortSignal): App {
   // Deferred so a bad bot token surfaces from app.init() instead of as an unhandled rejection.
   const app = new App({
     token: bot.slackBotToken,
@@ -69,10 +70,14 @@ export function createApp(bot: Bot): App {
   });
   const nameOf = nameLookup(app.client);
   const botRuns = runLimit(BOT_RUNS_PER_CONVERSATION, BOT_RUN_WINDOW_MS);
-  const chats = batcher(CHAT_QUIET_MS, CHAT_MAX_WAIT_MS, (msg) =>
-    relay(bot, app.client, nameOf, msg, "chat", app.logger, botRuns).catch((err: Error) =>
-      app.logger.error(`${bot.name}: couldn't relay a conversation: ${err.message}`),
-    ),
+  const chats = batcher(
+    CHAT_QUIET_MS,
+    CHAT_MAX_WAIT_MS,
+    (msg) =>
+      relay(bot, app.client, nameOf, msg, "chat", app.logger, botRuns).catch((err: Error) =>
+        app.logger.error(`${bot.name}: couldn't relay a conversation: ${err.message}`),
+      ),
+    stopped,
   );
 
   app.event("app_mention", async ({ event, client, logger }) => {
@@ -193,8 +198,11 @@ export function runLimit(max: number, windowMs: number): (key: string) => boolea
   };
 }
 
-/** Calls send with a conversation's latest message once it has been quiet for quietMs, or maxWaitMs after its first. */
-export function batcher(quietMs: number, maxWaitMs: number, send: (msg: SlackMessage) => unknown) {
+/**
+ * Calls send with a conversation's latest message once it has been quiet for quietMs, or
+ * maxWaitMs after its first. Sends nothing once stopped is aborted.
+ */
+export function batcher(quietMs: number, maxWaitMs: number, send: (msg: SlackMessage) => unknown, stopped: AbortSignal) {
   const pending = new Map<string, { timer: NodeJS.Timeout; since: number; ts: string }>();
   const keyOf = (msg: SlackMessage) => `${msg.channel}:${msg.thread_ts ?? ""}`;
   const drop = (key: string) => {
@@ -219,7 +227,8 @@ export function batcher(quietMs: number, maxWaitMs: number, send: (msg: SlackMes
     const timer = setTimeout(
       () => {
         pending.delete(key);
-        send(msg);
+        // A bot removed or changed in the config shouldn't run once more with its old settings.
+        if (!stopped.aborted) send(msg);
       },
       Math.min(quietMs, since + maxWaitMs - Date.now()),
     );

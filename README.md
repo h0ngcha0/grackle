@@ -27,6 +27,8 @@ routines.
 - **Nothing to expose.** Slack's Socket Mode means no public URL, open ports or TLS.
 - **Guided setup.** `npm run add-bot` opens Slack for you, checks every token and writes the
   config.
+- **No restarts.** Add, change or remove a bot in `bots.json` while grackle runs, and only that
+  bot connects, reconnects or disconnects.
 
 ## How it works
 
@@ -108,23 +110,29 @@ docker buildx build --platform linux/amd64 -t grackle .
 ```
 
 How and where you run it is up to you. The container reads `/config/bots.json` and runs as user
-ID 1000, so that user needs to be able to read the file, and to write it when a bot has a
-rotating app token. `npm run add-bot` makes `bots.json` readable only by you. Mount the folder
-that holds `bots.json` rather than the file, so the container keeps seeing it after an editor
-saves a new copy. For example:
+ID 1000, so that user needs to be able to read the file. When a bot has a rotating app token,
+it also needs to write to the folder, where grackle keeps the refreshed tokens, and to read and
+write `bots.tokens.json` if you move one in (for example, `chown 1000 config/bots.tokens.json`).
+`npm run add-bot` makes `bots.json` readable only by you. Mount the folder that holds
+`bots.json` rather than the file, so the container keeps seeing it after an editor saves a new
+copy. For example:
 
 ```bash
 docker run -d --name grackle --restart unless-stopped -v "$PWD/config:/config" grackle
 ```
 
-To add a bot later, start from the running relay's copy of `bots.json`, since it may have
-refreshed tokens in it: stop the relay, run `npm run add-bot -- --config <that copy>`, put the
-file back, and start the relay again.
+To add a bot later, run `npm run add-bot` where you keep `bots.json`, and copy the file to the
+server. The running relay connects the new bot within seconds, and the other bots carry on.
+Earlier versions of grackle wrote refreshed tokens into `bots.json`. If one ran with your
+config, copy the server's `bots.json` back once and keep that copy from then on.
 
 ## Configuration
 
 `bots.json` holds one entry per bot. `npm run add-bot` writes it for you; see
-[`bots.example.json`](bots.example.json) for its shape.
+[`bots.example.json`](bots.example.json) for its shape. grackle only reads it, and picks up
+changes within seconds of a save: it connects added bots, reconnects changed ones and
+disconnects removed ones, leaving the others alone. If a save has a mistake in it, grackle logs
+it and keeps the bots running as they were.
 
 | Setting | What it is |
 | --- | --- |
@@ -137,9 +145,12 @@ file back, and start the relay again.
 | `listen` | Read along in channels and group DMs and decide when to speak up. Off by default. |
 | `allowBots` | Answer other bots and AI agents that @mention it. On by default. |
 
-A rotating app token expires every 12 hours, so grackle refreshes it and rewrites `bots.json`
-with each new pair. Reload the file in your editor before you change it: saving an older copy
-would put back a refresh token Slack has already used.
+A rotating app token expires every 12 hours, so grackle refreshes it and keeps each new pair
+in a file of its own next to the config, `bots.tokens.json`. Leave that file where the relay
+runs. If you move the relay to another machine, stop it and move `bots.tokens.json` along with
+`bots.json`, and never run two relays with the same bot. `bots.json` keeps the tokens you put in
+it. If you put a new token in it, for example after generating one in Slack, grackle starts over
+from that one.
 
 <details>
 <summary><b>Set up a bot by hand</b></summary>
@@ -248,8 +259,8 @@ Each run is one `POST` to the webhook URL with `Authorization: Bearer <webhookKe
 
 ## Security and terms
 
-- `bots.json` holds your Slack tokens and secrets and your webhook keys. Keep it private; it
-  is git-ignored.
+- `bots.json` and `bots.tokens.json` hold your Slack tokens and secrets and your webhook keys.
+  Keep them private; they are git-ignored.
 - Anyone who can message a bot can start a run on your Grok account. Use `allowedUsers` to
   limit who can. Keep the routine prompt's paragraphs on who may use your private apps and on
   messages from bots, so other people and bots can't use your private apps through it,

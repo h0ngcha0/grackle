@@ -1,4 +1,5 @@
 node_modules
 bots.json
+bots.tokens.json
 config
 .git

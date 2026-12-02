@@ -207,10 +207,12 @@ test("skips a chat run whose message was deleted while it waited", async (t) => 
   assert.equal(webhook.requests.length, 0);
 });
 
+const running = new AbortController().signal;
+
 test("batches a conversation until it goes quiet, but no longer than the max wait", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const sent: string[] = [];
-  const chats = batcher(120_000, 600_000, (msg) => sent.push(msg.ts));
+  const chats = batcher(120_000, 600_000, (msg) => sent.push(msg.ts), running);
   const msg = (ts: string) => ({ channel: "C1", ts, user: "U1" });
 
   chats.add(msg("1"));
@@ -232,7 +234,7 @@ test("batches a conversation until it goes quiet, but no longer than the max wai
 test("batches threads separately, but a thread on the waiting message takes it over", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const sent: string[] = [];
-  const chats = batcher(120_000, 600_000, (msg) => sent.push(msg.ts));
+  const chats = batcher(120_000, 600_000, (msg) => sent.push(msg.ts), running);
 
   chats.add({ channel: "C1", ts: "1", user: "U1" });
   chats.add({ channel: "C1", ts: "2", user: "U1" });
@@ -246,15 +248,18 @@ test("batches threads separately, but a thread on the waiting message takes it o
   assert.deepEqual(sent.toSorted(), ["2", "3", "5"]);
 });
 
-test("drops a batch when the bot is mentioned in it, or in a thread on its waiting message", (t) => {
+test("drops a batch when the bot is mentioned in it, or in a thread on its waiting message, or once the bot is stopped", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const sent: string[] = [];
-  const chats = batcher(120_000, 600_000, (msg) => sent.push(msg.ts));
+  const stopped = new AbortController();
+  const chats = batcher(120_000, 600_000, (msg) => sent.push(msg.ts), stopped.signal);
 
   chats.add({ channel: "C1", ts: "1", user: "U1" });
   chats.cancel({ channel: "C1", ts: "2", user: "U1" });
   chats.add({ channel: "C2", ts: "3", user: "U1" });
   chats.cancel({ channel: "C2", ts: "4", thread_ts: "3", user: "U1" });
+  chats.add({ channel: "C3", ts: "5", user: "U1" });
+  stopped.abort();
   t.mock.timers.tick(600_000);
   assert.deepEqual(sent, []);
 });

@@ -78,7 +78,7 @@ async function primaryOwner(token: string): Promise<{ id: string; name: string }
 let bots: Bot[] = [];
 try {
   bots = existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")) : [];
-  if (!Array.isArray(bots) || bots.length > 0) parseConfig(bots);
+  parseConfig(bots);
   accessSync(existsSync(configPath) ? configPath : dirname(configPath), constants.W_OK);
 } catch (err) {
   console.error(`Can't use ${configPath}: ${(err as Error).message}`);
@@ -173,6 +173,7 @@ if (testRun) {
   );
 }
 
-console.log(`\nStart the relay with npm start, or restart it if it's already running, so it picks up ${name}.`);
+const start = configPath === "bots.json" ? "npm start" : `npm start -- --config ${configPath}`;
+console.log(`\nCopy ${configPath} to where grackle runs, or start grackle here with ${start}. A running relay connects ${name} within seconds.`);
 console.log(`To use ${name} in a channel, run /invite @${name} there.`);
 process.exit(0);

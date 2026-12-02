@@ -29,14 +29,17 @@ export function loadConfig(path: string): Bot[] {
 }
 
 export function parseConfig(raw: unknown): Bot[] {
-  if (!Array.isArray(raw) || raw.length === 0) {
-    throw new Error("Config must be a non-empty JSON array of bots");
-  }
+  if (!Array.isArray(raw)) throw new Error("Config must be a JSON array of bots");
   const bots = raw.map(parseBot);
   const names = new Set<string>();
   for (const bot of bots) {
     if (names.has(bot.name)) throw new Error(`Duplicate bot name "${bot.name}"`);
     names.add(bot.name);
+  }
+  // Each Slack app has its own. Two bots sharing one would spend it from under each other.
+  const refreshTokens = bots.flatMap((bot) => bot.slackAppRefreshToken ?? []);
+  if (new Set(refreshTokens).size < refreshTokens.length) {
+    throw new Error("Two bots have the same slackAppRefreshToken, but each Slack app has its own");
   }
   return bots;
 }
@@ -97,21 +100,4 @@ export function saveBot(path: string, bot: Bot): void {
   parseConfig(bots);
   // The file holds secrets, so only its owner may read a newly created one.
   writeFileSync(path, `${JSON.stringify(bots, null, 2)}\n`, { mode: 0o600 });
-}
-
-/**
- * Writes a bot's new app-level token pair back to the config, since each refresh token works
- * only once. Refuses if the entry no longer holds `previous`, so a bot replaced since the relay
- * started, by `npm run add-bot` or by hand, isn't overwritten with the old app's tokens.
- */
-export function saveAppTokens(path: string, bot: Bot, previous: string | undefined): void {
-  const bots = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>[];
-  const entry = bots.find((b) => b.name === bot.name);
-  if (!entry) throw new Error(`Can't save ${bot.name}'s new Slack app token: it's no longer in ${path}`);
-  if (entry.slackAppRefreshToken !== previous) {
-    throw new Error(`${bot.name}'s app token in ${path} changed since the relay started. Restart the relay to use it.`);
-  }
-  entry.slackAppToken = bot.slackAppToken;
-  entry.slackAppRefreshToken = bot.slackAppRefreshToken;
-  writeFileSync(path, `${JSON.stringify(bots, null, 2)}\n`);
 }
