@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import type { webApi } from "@slack/bolt";
 import type { Bot } from "../src/config.ts";
-import { batcher, buildPayload, nameLookup, type Payload, relay, shouldForward, type SlackMessage } from "../src/relay.ts";
+import { batcher, buildPayload, nameLookup, type Payload, relay, runLimit, shouldForward, type SlackMessage } from "../src/relay.ts";
 
 const NAMES: Record<string, string> = { U1: "Jane", U2: "Bob", UALLEN: "Allen" };
 const quiet = { info() {}, warn() {}, error() {} };
@@ -17,6 +17,7 @@ const bot: Bot = {
   webhookKey: "secret",
   allowedUsers: [],
   listen: false,
+  allowBots: true,
 };
 
 function fakeSlack(earlier: object[]) {
@@ -51,8 +52,8 @@ async function fakeWebhook(t: TestContext, status = 200) {
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/hook`, requests };
 }
 
-async function send(client: webApi.WebClient, url: string, msg: SlackMessage, kind: Payload["kind"]) {
-  await relay({ ...bot, webhookUrl: url }, client, nameLookup(client), msg, kind, quiet);
+async function send(client: webApi.WebClient, url: string, msg: SlackMessage, kind: Payload["kind"], botRuns = runLimit(5, 3_600_000)) {
+  await relay({ ...bot, webhookUrl: url }, client, nameLookup(client), msg, kind, quiet, botRuns);
 }
 
 const thread = [
@@ -63,19 +64,29 @@ const thread = [
 ];
 const mention = { channel: "C1", ts: "1730000000.000300", thread_ts: "1730000000.000100", user: "U1", text: "<@UALLEN> what do you think?" };
 
-test("forwards people, not bots or edits, and respects allowedUsers", () => {
+test("forwards people, not edits, and respects allowedUsers", () => {
   const msg = { channel: "C1", ts: "1.0", user: "U1", text: "hi" };
-  assert.equal(shouldForward(bot, msg), true);
-  assert.equal(shouldForward(bot, { ...msg, bot_id: "B1" }), false);
-  assert.equal(shouldForward(bot, { ...msg, subtype: "message_changed" }), false);
-  assert.equal(shouldForward(bot, { ...msg, edited: { user: "U1", ts: "1.1" } }), false);
-  assert.equal(shouldForward(bot, { ...msg, subtype: "file_share" }), true);
-  assert.equal(shouldForward(bot, { ...msg, subtype: "thread_broadcast" }), true);
-  assert.equal(shouldForward({ ...bot, allowedUsers: ["U2"] }, msg), false);
+  assert.equal(shouldForward(bot, msg, "dm"), true);
+  assert.equal(shouldForward(bot, { ...msg, subtype: "message_changed" }, "dm"), false);
+  assert.equal(shouldForward(bot, { ...msg, edited: { user: "U1", ts: "1.1" } }, "mention"), false);
+  assert.equal(shouldForward(bot, { ...msg, subtype: "file_share" }, "dm"), true);
+  assert.equal(shouldForward(bot, { ...msg, subtype: "thread_broadcast" }, "chat"), true);
+  assert.equal(shouldForward({ ...bot, allowedUsers: ["U2"] }, msg, "mention"), false);
+});
+
+test("forwards another bot only when it @mentions this one, and allowBots and allowedUsers let it", () => {
+  const fromBot = { channel: "C1", ts: "1.0", user: "UJIM", bot_id: "BJIM", text: "<@UALLEN> book a ticket" };
+  assert.equal(shouldForward(bot, fromBot, "mention"), true);
+  assert.equal(shouldForward(bot, { ...fromBot, subtype: "thread_broadcast" }, "mention"), true);
+  assert.equal(shouldForward({ ...bot, allowedUsers: ["U1"] }, fromBot, "mention"), false);
+  assert.equal(shouldForward({ ...bot, allowedUsers: ["U1", "UJIM"] }, fromBot, "mention"), true);
+  assert.equal(shouldForward(bot, fromBot, "dm"), false);
+  assert.equal(shouldForward(bot, fromBot, "chat"), false);
+  assert.equal(shouldForward({ ...bot, allowBots: false }, fromBot, "mention"), false);
 });
 
 test("buildPayload keeps the newest context that fits in 4,000 characters", () => {
-  const fields = { bot: "Allen", kind: "mention" as const, channel: "C1", thread_ts: "1.0", user: "U1", user_name: "Jane", text: "q".repeat(1000) };
+  const fields = { bot: "Allen", kind: "mention" as const, channel: "C1", thread_ts: "1.0", user: "U1", user_name: "Jane", from_bot: false, text: "q".repeat(1000) };
   const lines = [`old: ${"a".repeat(1500)}`, `mid: ${"b".repeat(1500)}`, `new: ${"c".repeat(1000)}`];
   assert.equal(buildPayload(fields, lines).context, `${lines[1]}\n${lines[2]}`);
 
@@ -101,8 +112,9 @@ test("forwards a thread mention with readable names and earlier thread messages"
     thread_ts: "1730000000.000100",
     user: "U1",
     user_name: "Jane",
-    text: "@Allen what do you think?",
-    context: "Bob: @Jane can you check the numbers?\nSimon: Numbers look fine",
+    from_bot: false,
+    text: "@Allen (UALLEN) what do you think?",
+    context: "Bob: @Jane (U1) can you check the numbers?\nSimon: Numbers look fine",
   });
   assert.deepEqual(slack.pages, [
     ["conversations.replies", { channel: "C1", ts: "1730000000.000100", latest: "1730000000.000300", limit: 200 }],
@@ -123,6 +135,38 @@ test("forwards a top-level DM with the conversation oldest first and no thread",
   const body = webhook.requests[0].body as { thread_ts: unknown; context: string };
   assert.equal(body.thread_ts, null);
   assert.equal(body.context, "Jane: Hi Allen\nAllen: Morning!");
+});
+
+test("answers a bot's mention as from_bot, at most 5 times per conversation within the hour", async (t) => {
+  const webhook = await fakeWebhook(t);
+  const slack = fakeSlack([]);
+  const botRuns = runLimit(5, 3_600_000);
+  const fromJim = (ts: string, thread_ts?: string) => ({
+    channel: "C1",
+    ts,
+    thread_ts,
+    user: "UJIM",
+    bot_id: "BJIM",
+    bot_profile: { name: "Jim" },
+    text: "<@UALLEN> thanks!",
+  });
+
+  // Six top-level mentions, each its own thread to reply in, still share the channel's allowance.
+  for (let i = 1; i <= 6; i++) await send(slack.client, webhook.url, fromJim(`1.${i}`), "mention", botRuns);
+  await send(slack.client, webhook.url, fromJim("2.1", "2.0"), "mention", botRuns);
+
+  assert.equal(webhook.requests.length, 6);
+  const first = webhook.requests[0].body as { user: string; user_name: string; from_bot: boolean; thread_ts: string };
+  assert.deepEqual([first.user, first.user_name, first.from_bot, first.thread_ts], ["UJIM", "Jim", true, "1.1"]);
+  assert.equal((webhook.requests[5].body as { thread_ts: string }).thread_ts, "2.0");
+});
+
+test("runLimit forgets calls older than its window", (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  const allow = runLimit(2, 60_000);
+  assert.deepEqual([allow("a"), allow("a"), allow("a"), allow("b")], [true, true, false, true]);
+  t.mock.timers.tick(60_000);
+  assert.equal(allow("a"), true);
 });
 
 test("tells the thread when the Grok Bot webhook fails", async (t) => {

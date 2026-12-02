@@ -98,13 +98,17 @@ These are the steps `npm run add-bot` walks you through. The examples use a bot 
 cp bots.example.json bots.json
 ```
 
-Fill in one entry per bot. `allowedUsers` is a list of Slack member IDs that may talk to the
-bot (Slack profile → ⋮ → **Copy member ID**). Leave it empty to let anyone who can message
-the bot talk to it, including guests and people from other companies in shared channels.
+Fill in one entry per bot. `allowedUsers` is a list of Slack member IDs, of people and of
+other bots, that may talk to the bot (Slack profile → ⋮ → **Copy member ID**). Leave it empty
+to let anyone who can message the bot talk to it, including guests, people from other
+companies in shared channels, and other bots.
 
 By default a bot only answers @mentions and DMs. Set `listen` to `true` to have it read along
 in the channels and group DMs it is in and decide for itself when to speak up, like a person
 in a group chat.
+
+Other bots and AI agents can ask a bot something by @mentioning it, if `allowedUsers` lets
+them. Set `allowBots` to `false` to have it ignore all bots.
 
 For a rotating app token, also fill in `slackAppRefreshToken`, `slackClientId` and
 `slackClientSecret`. The relay then rewrites `bots.json` each time it refreshes the token, so
@@ -164,8 +168,9 @@ Each run is one `POST` to the webhook URL with `Authorization: Bearer <webhookKe
   "thread_ts": "1730000000.000100",
   "user": "U0123ABCD",
   "user_name": "Jane",
-  "text": "@Allen what do you think?",
-  "context": "Bob: @Jane can you check the numbers?\nSimon: Numbers look fine"
+  "from_bot": false,
+  "text": "@Allen (U0ALLEN01) what do you think?",
+  "context": "Bob: @Jane (U0123ABCD) can you check the numbers?\nSimon: Numbers look fine"
 }
 ```
 
@@ -173,7 +178,8 @@ Each run is one `POST` to the webhook URL with `Authorization: Bearer <webhookKe
 `listen` reading along). For `chat`, `text` is the latest message from a person once the
 conversation has gone quiet, as it reads then, and `context` runs up to now, so it includes
 `text` and anything said after it. `thread_ts` is `null` when the reply goes at the top level
-of the DM or conversation.
+of the DM or conversation. `from_bot` is `true` when another bot wrote `text`. Mentions keep
+the member ID after the name, so the Grok Bot can mention or DM that person itself.
 
 `context` holds up to 20 messages, trimmed from the oldest end so that `text` and `context`
 together stay within about 4,000 characters, the limit Grok's staff have given for a webhook
@@ -196,8 +202,15 @@ call. If the newest message is too long on its own, it is cut short.
 - **Several listening bots in one conversation** read it at the same moment and can't see each
   other's answers yet, so an open question may get an answer from each. Give each bot its own
   area in its persona, or let only one of them listen there.
-- **Bots ignore other bots,** including each other, so two bots can't keep replying to each
-  other.
+- **Bots answer other bots only when @mentioned.** Another bot or agent can @mention a Grok
+  Bot to ask for something, and gets one answer, without a mention back. A bot's other
+  messages never start a run. As a backstop, a Grok Bot answers at most 5 bot mentions per
+  hour in each thread, and 5 more at a channel's top level, so two bots that keep mentioning
+  each other soon stop. The other bot has to post its mention as one finished message: agents
+  that stream a reply by editing it as they go aren't picked up reliably, so turn that off.
+- **A bot can't act for you.** When another bot asks a Grok Bot to use your private apps or to
+  act on your behalf, the Grok Bot first DMs you what was asked and by whom, and acts only once
+  you confirm there.
 - **Approval prompts.** If Grok asks you in the app to approve the bot's Slack post, approve
   it there. Approval requests from background runs expire after 30 minutes.
 
@@ -206,9 +219,9 @@ call. If the newest message is too long on its own, it is cut short.
 - `bots.json` holds your Slack tokens and secrets and your webhook keys. Keep it private; it
   is git-ignored.
 - Anyone who can message a bot can start a run on your Grok account. Use `allowedUsers` to
-  limit who can, and keep the last paragraph of the routine prompt so other people can't use
-  your private apps through the bot, including by writing instructions into a thread or
-  copying your display name.
+  limit who can. Keep the routine prompt's paragraphs on who may use your private apps and on
+  messages from bots, so other people and bots can't use your private apps through it,
+  including by writing instructions into a thread or copying your display name.
 - With `listen` on, every message in the channels and group DMs the bot is in goes to Grok,
   not just the ones addressed to it. Tell the people there, and only add a listening bot to
   conversations where that's fine.

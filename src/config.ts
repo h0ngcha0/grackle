@@ -14,6 +14,8 @@ export type Bot = {
   allowedUsers: string[];
   /** Read along in its channels and group DMs and decide when to speak up, not only when mentioned. */
   listen: boolean;
+  /** Answer other bots that @mention it. */
+  allowBots: boolean;
 };
 
 export function loadConfig(path: string): Bot[] {
@@ -59,6 +61,8 @@ function parseBot(entry: unknown, index: number): Bot {
   }
   const listen = fields.listen ?? false;
   if (typeof listen !== "boolean") throw new Error(`${where}.listen must be true or false`);
+  const allowBots = fields.allowBots ?? true;
+  if (typeof allowBots !== "boolean") throw new Error(`${where}.allowBots must be true or false`);
   if (String(fields.slackBotToken).startsWith("xoxe.")) {
     throw new Error(
       `${where}.slackBotToken is a rotating token, which the relay can't refresh. Create the Slack app from slack-app-manifest.yaml, which keeps bot token rotation off.`,
@@ -80,6 +84,7 @@ function parseBot(entry: unknown, index: number): Bot {
     webhookKey: string("webhookKey"),
     allowedUsers,
     listen,
+    allowBots,
   };
 }
 

@@ -15,9 +15,10 @@ const allen = {
 
 test("parses bots and defaults to everyone, mentions only", () => {
   const [bot] = parseConfig([allen]);
-  assert.deepEqual(bot, { ...allen, allowedUsers: [], listen: false });
+  assert.deepEqual(bot, { ...allen, allowedUsers: [], listen: false, allowBots: true });
   assert.equal(parseConfig([{ ...allen, listen: true }])[0].listen, true);
   assert.throws(() => parseConfig([{ ...allen, listen: "yes" }]), /bots\[0\]\.listen must be true or false/);
+  assert.equal(parseConfig([{ ...allen, allowBots: false }])[0].allowBots, false);
 });
 
 test("rejects an empty or non-array config", () => {
@@ -45,7 +46,7 @@ test("rejects duplicate bot names", () => {
 
 test("saveBot creates a private config, adds bots and replaces one in place", () => {
   const path = join(mkdtempSync(join(tmpdir(), "grackle-")), "bots.json");
-  const bot = (name: string, webhookKey = "key"): Bot => ({ ...allen, name, webhookKey, allowedUsers: [], listen: false });
+  const bot = (name: string, webhookKey = "key"): Bot => ({ ...allen, name, webhookKey, allowedUsers: [], listen: false, allowBots: true });
 
   saveBot(path, bot("Allen"));
   assert.equal(statSync(path).mode & 0o777, 0o600);
@@ -66,6 +67,6 @@ test("saveBot creates a private config, adds bots and replaces one in place", ()
 test("saveBot refuses to write a config the relay couldn't load", () => {
   const path = join(mkdtempSync(join(tmpdir(), "grackle-")), "bots.json");
   writeFileSync(path, JSON.stringify([allen]));
-  assert.throws(() => saveBot(path, { ...allen, name: "Simon", webhookUrl: "http://x", allowedUsers: [], listen: false }), /webhookUrl/);
+  assert.throws(() => saveBot(path, { ...allen, name: "Simon", webhookUrl: "http://x", allowedUsers: [], listen: false, allowBots: true }), /webhookUrl/);
   assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), [allen]);
 });

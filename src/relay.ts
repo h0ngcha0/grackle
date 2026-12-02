@@ -12,6 +12,10 @@ const WEBHOOK_TIMEOUT_MS = 15_000;
 // A listening bot gets one run per lull in a conversation, not one per message.
 const CHAT_QUIET_MS = 2 * 60_000;
 const CHAT_MAX_WAIT_MS = 10 * 60_000;
+// Bots may @mention a bot, but only this often per thread (or per channel, for top-level
+// messages), so two bots can't keep pinging each other.
+const BOT_RUNS_PER_CONVERSATION = 5;
+const BOT_RUN_WINDOW_MS = 60 * 60_000;
 const MENTION = /<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g;
 
 export type SlackMessage = {
@@ -20,6 +24,7 @@ export type SlackMessage = {
   thread_ts?: string;
   user?: string;
   bot_id?: string;
+  bot_profile?: { name?: string };
   subtype?: string;
   edited?: unknown;
   text?: string;
@@ -43,6 +48,8 @@ export type Payload = {
   thread_ts: string | null;
   user: string;
   user_name: string;
+  /** Another bot wrote text. It can pass on someone's request, but it is never the owner. */
+  from_bot: boolean;
   text: string;
   /** The thread or conversation, oldest first, one "name: text" per line: before text, or up to now for chat. */
   context: string;
@@ -61,22 +68,23 @@ export function createApp(bot: Bot): App {
     installerOptions: { clientOptions: { fetch: withCurrentAppToken(bot) } },
   });
   const nameOf = nameLookup(app.client);
+  const botRuns = runLimit(BOT_RUNS_PER_CONVERSATION, BOT_RUN_WINDOW_MS);
   const chats = batcher(CHAT_QUIET_MS, CHAT_MAX_WAIT_MS, (msg) =>
-    relay(bot, app.client, nameOf, msg, "chat", app.logger).catch((err: Error) =>
+    relay(bot, app.client, nameOf, msg, "chat", app.logger, botRuns).catch((err: Error) =>
       app.logger.error(`${bot.name}: couldn't relay a conversation: ${err.message}`),
     ),
   );
 
   app.event("app_mention", async ({ event, client, logger }) => {
-    if (!shouldForward(bot, event)) return;
+    if (!shouldForward(bot, event, "mention")) return;
     // The mention gets its own run, which already sees the messages a waiting batch would send.
     chats.cancel(event);
-    await relay(bot, client, nameOf, event, "mention", logger);
+    await relay(bot, client, nameOf, event, "mention", logger, botRuns);
   });
   app.message(async ({ message, client, logger, context }) => {
-    if (message.channel_type === "im") return relay(bot, client, nameOf, message, "dm", logger);
+    if (message.channel_type === "im") return relay(bot, client, nameOf, message, "dm", logger, botRuns);
     const msg: SlackMessage = message;
-    if (!bot.listen || !shouldForward(bot, msg)) return;
+    if (!bot.listen || !shouldForward(bot, msg, "chat")) return;
     const text = msg.text ?? "";
     // A message that mentions the bot also arrives as app_mention, and is answered there.
     if (text.includes(`<@${context.botUserId}>`)) return;
@@ -88,14 +96,17 @@ export function createApp(bot: Bot): App {
   return app;
 }
 
-export function shouldForward(bot: Bot, msg: SlackMessage): msg is SlackMessage & { user: string } {
-  // Ignoring bots, including the other relayed Grok Bots, keeps them from talking to each other forever.
-  if (!msg.user || msg.bot_id) return false;
+export function shouldForward(bot: Bot, msg: SlackMessage, kind: Payload["kind"]): boolean {
   // Slack resends a mention when it is edited; forwarding it again would start a second run.
   if (msg.edited) return false;
-  // A person's message has no subtype, or one of these two.
-  if (msg.subtype && msg.subtype !== "file_share" && msg.subtype !== "thread_broadcast") return false;
-  return bot.allowedUsers.length === 0 || bot.allowedUsers.includes(msg.user);
+  // A message someone wrote has no subtype, or one of these.
+  if (msg.subtype && !["bot_message", "file_share", "thread_broadcast"].includes(msg.subtype)) return false;
+  // Another bot gets an answer only when it @mentions this one. Its other messages never start
+  // a run, which keeps bots, the other relayed Grok Bots included, from talking to each other.
+  if (msg.bot_id && (!bot.allowBots || kind !== "mention")) return false;
+  const sender = msg.user ?? msg.bot_id;
+  if (!sender) return false;
+  return bot.allowedUsers.length === 0 || bot.allowedUsers.includes(sender);
 }
 
 export async function relay(
@@ -105,9 +116,17 @@ export async function relay(
   msg: SlackMessage,
   kind: Payload["kind"],
   log: Log,
+  botRuns: (conversation: string) => boolean,
 ): Promise<void> {
-  if (!shouldForward(bot, msg)) return;
+  if (!shouldForward(bot, msg, kind)) return;
   const threadTs = kind === "mention" ? (msg.thread_ts ?? msg.ts) : (msg.thread_ts ?? null);
+  const fromBot = Boolean(msg.bot_id);
+  // Keyed on where the bot wrote, so its top-level messages share one allowance per channel.
+  if (fromBot && !botRuns(`${msg.channel}:${msg.thread_ts ?? ""}`)) {
+    log.warn(`${bot.name}: not answering bots here again: ${BOT_RUNS_PER_CONVERSATION} bot requests within the hour`);
+    return;
+  }
+  const sender = msg.user ?? msg.bot_id ?? "";
 
   // Grok Bot runs take a while, so show right away that a message to the bot was picked up.
   if (kind !== "chat") {
@@ -137,8 +156,9 @@ export async function relay(
       kind,
       channel: msg.channel,
       thread_ts: threadTs,
-      user: msg.user,
-      user_name: await nameOf(msg.user),
+      user: sender,
+      user_name: msg.bot_profile?.name ?? (await nameOf(sender)),
+      from_bot: fromBot,
       text: await readable(text, nameOf),
     },
     context,
@@ -158,6 +178,19 @@ export async function relay(
       text: `:warning: Couldn't pass this on to ${bot.name} on Grok (${reason}). Try again in a bit.`,
     });
   }
+}
+
+/** Allows up to max calls per key within windowMs. */
+export function runLimit(max: number, windowMs: number): (key: string) => boolean {
+  const runs = new Map<string, number[]>();
+  return (key) => {
+    const now = Date.now();
+    const recent = (runs.get(key) ?? []).filter((at) => now - at < windowMs);
+    const allowed = recent.length < max;
+    if (allowed) recent.push(now);
+    runs.set(key, recent);
+    return allowed;
+  };
 }
 
 /** Calls send with a conversation's latest message once it has been quiet for quietMs, or maxWaitMs after its first. */
@@ -267,5 +300,6 @@ async function contextLine(m: EarlierMessage, nameOf: NameOf): Promise<string> {
 async function readable(text: string, nameOf: NameOf): Promise<string> {
   const ids = [...new Set(Array.from(text.matchAll(MENTION), (m) => m[1]))];
   const names = new Map(await Promise.all(ids.map(async (id) => [id, await nameOf(id)] as const)));
-  return text.replace(MENTION, (_, id: string) => `@${names.get(id)}`);
+  // Keeping the ID lets the Grok Bot mention or DM that person or bot itself.
+  return text.replace(MENTION, (_, id: string) => `@${names.get(id)} (${id})`);
 }

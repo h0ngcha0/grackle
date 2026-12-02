@@ -25,6 +25,7 @@ function rotatingBot(): Bot {
     webhookKey: "key",
     allowedUsers: [],
     listen: false,
+    allowBots: true,
   };
 }
 

@@ -151,7 +151,7 @@ const webhookKey = (await ask("   Paste the webhook key: ", (k) => !k && "Paste 
 
 // Asked before saving, so stopping at this question really leaves nothing saved.
 const testRun = await yes(`\n   Send ${name} a test run after saving? It should say hello in your Slack DMs within minutes.`, true);
-const bot: Bot = { name, slackBotToken, slackAppToken, ...rotation, webhookUrl, webhookKey, allowedUsers, listen };
+const bot: Bot = { name, slackBotToken, slackAppToken, ...rotation, webhookUrl, webhookKey, allowedUsers, listen, allowBots: true };
 saveBot(configPath, bot);
 console.log(`\n4. Saved ${name} to ${configPath}.`);
 
@@ -164,6 +164,7 @@ if (testRun) {
     thread_ts: null,
     user: memberId,
     user_name: memberId === owner?.id ? owner.name : memberId,
+    from_bot: false,
     text: "This is a setup check from grackle. Reply with a short hello.",
     context: "",
   }).then(
