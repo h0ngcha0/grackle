@@ -104,6 +104,21 @@ test("doesn't spend the refresh token when the new pair couldn't be saved", asyn
   assert.deepEqual(slack.spent, []);
 });
 
+test("leaves a bot alone that was replaced in the config since the relay started", async (t) => {
+  const advance = mockClock(t);
+  const slack = fakeOAuth();
+  const errors: string[] = [];
+  const bot = rotatingBot();
+  const path = configFile([bot]);
+  await keepAppTokenFresh(bot, path, { error: (message: string) => errors.push(message) }, slack.client);
+
+  writeFileSync(path, JSON.stringify([{ ...rotatingBot(), slackAppToken: "xoxe.xapp-new", slackAppRefreshToken: "xoxe-new" }]));
+  await advance(11 * HOUR);
+  assert.deepEqual(slack.spent, ["xoxe-0"]);
+  assert.equal(saved(path).slackAppRefreshToken, "xoxe-new");
+  assert.match(errors[0], /changed since the relay started/);
+});
+
 test("stops at start with a clear error when Slack refuses the refresh token", async () => {
   const slack = fakeOAuth(() => new Error("An API error occurred: invalid_refresh_token"));
   const bot = rotatingBot();

@@ -31,19 +31,20 @@ export async function keepAppTokenFresh(
   let refreshAt = 0;
   const refresh = async (): Promise<void> => {
     // Each refresh token works once, so make sure a new pair can be saved before spending it.
-    saveAppTokens(configPath, bot);
+    const spending = bot.slackAppRefreshToken;
+    saveAppTokens(configPath, bot, spending);
     const res = await client.oauth.v2.access({
       client_id: bot.slackClientId ?? "",
       client_secret: bot.slackClientSecret ?? "",
       grant_type: "refresh_token",
-      refresh_token: bot.slackAppRefreshToken,
+      refresh_token: spending,
     });
     if (!res.access_token || !res.refresh_token || !res.expires_in) {
       throw new Error("Slack's response had no new app token");
     }
     bot.slackAppToken = res.access_token;
     bot.slackAppRefreshToken = res.refresh_token;
-    saveAppTokens(configPath, bot);
+    saveAppTokens(configPath, bot, spending);
     refreshAt = Date.now() + res.expires_in * 1000 - REFRESH_EARLY_MS;
   };
   const failed = (err: Error) => {

@@ -83,11 +83,18 @@ function parseBot(entry: unknown, index: number): Bot {
   };
 }
 
-/** Writes a bot's new app-level token pair back to the config, since each refresh token works only once. */
-export function saveAppTokens(path: string, bot: Bot): void {
+/**
+ * Writes a bot's new app-level token pair back to the config, since each refresh token works
+ * only once. Refuses if the entry no longer holds `previous`, so a bot replaced since the relay
+ * started, by `npm run add-bot` or by hand, isn't overwritten with the old app's tokens.
+ */
+export function saveAppTokens(path: string, bot: Bot, previous: string | undefined): void {
   const bots = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>[];
   const entry = bots.find((b) => b.name === bot.name);
   if (!entry) throw new Error(`Can't save ${bot.name}'s new Slack app token: it's no longer in ${path}`);
+  if (entry.slackAppRefreshToken !== previous) {
+    throw new Error(`${bot.name}'s app token in ${path} changed since the relay started. Restart the relay to use it.`);
+  }
   entry.slackAppToken = bot.slackAppToken;
   entry.slackAppRefreshToken = bot.slackAppRefreshToken;
   writeFileSync(path, `${JSON.stringify(bots, null, 2)}\n`);
