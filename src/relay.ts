@@ -1,4 +1,5 @@
 import { App, type Logger, type webApi } from "@slack/bolt";
+import { withCurrentAppToken } from "./app-token.ts";
 import type { Bot } from "./config.ts";
 
 type WebClient = webApi.WebClient;
@@ -43,7 +44,7 @@ export type Payload = {
   user: string;
   user_name: string;
   text: string;
-  /** Earlier messages in the thread or conversation, oldest first, one "name: text" per line. */
+  /** The thread or conversation, oldest first, one "name: text" per line: before text, or up to now for chat. */
   context: string;
 };
 
@@ -56,6 +57,8 @@ export function createApp(bot: Bot): App {
     appToken: bot.slackAppToken,
     socketMode: true,
     deferInitialization: true,
+    // Only the Socket Mode client uses these, so a refreshed app token takes effect on its next reconnect.
+    installerOptions: { clientOptions: { fetch: withCurrentAppToken(bot) } },
   });
   const nameOf = nameLookup(app.client);
   const chats = batcher(CHAT_QUIET_MS, CHAT_MAX_WAIT_MS, (msg) =>

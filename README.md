@@ -53,9 +53,13 @@ Repeat these steps for every Grok Bot you want in Slack. The examples use a bot 
    manifest**, pick your workspace and paste [`slack-app-manifest.yaml`](slack-app-manifest.yaml).
    Replace `Allen` with your bot's name.
 2. **Basic Information** → **App-Level Tokens** → **Generate Token and Scopes**, add the
-   `connections:write` scope and generate. This `xapp-…` token is the `slackAppToken`. If it
-   starts with `xoxe.xapp-` instead, token rotation is on and the token expires in 12 hours:
-   turn rotation off under **App-Level Tokens** and generate a new one.
+   `connections:write` scope and generate. This `xapp-…` token is the `slackAppToken`.
+
+   If token rotation is on for the app, which can't be undone, the token starts with
+   `xoxe.xapp-` and expires every 12 hours. Slack shows it once, together with a refresh token
+   (`xoxe-…`): copy both. The relay refreshes the token itself and saves each new pair to
+   `bots.json`. For that it also needs the **Client ID** and **Client Secret** from **Basic
+   Information** → **App Credentials**.
 3. **Install App** → install it to your workspace. The **Bot User OAuth Token** (`xoxb-…`)
    is the `slackBotToken`.
 4. Optional: under **Basic Information** → **Display Information**, give the app the same
@@ -84,6 +88,11 @@ By default a bot only answers @mentions and DMs. Set `listen` to `true` to have 
 in the channels and group DMs it is in and decide for itself when to speak up, like a person
 in a group chat.
 
+For a rotating app token, also fill in `slackAppRefreshToken`, `slackClientId` and
+`slackClientSecret`. The relay then rewrites `bots.json` each time it refreshes the token, so
+reload the file in your editor before you change it. Saving an older copy would put back a
+refresh token Slack has already used.
+
 ### 4. Invite it to channels
 
 DMs work right away. To use a bot in a channel, run `/invite @Allen` there and mention it.
@@ -103,13 +112,15 @@ npm start
 
 ```bash
 docker build -t grackle .
-docker run -d --name grackle --restart unless-stopped \
-  -v "$PWD/bots.json:/config/bots.json:ro" grackle
+mkdir -p config && mv bots.json config/
+docker run -d --name grackle --restart unless-stopped -v "$PWD/config:/config" grackle
 ```
 
-The container runs as user ID 1000, so that user needs to be able to read `bots.json`. Check
-the logs with `docker logs -f grackle`, and run `docker restart grackle` after
-editing `bots.json`.
+The container runs as user ID 1000, so that user needs to be able to read `config/bots.json`,
+and with a rotating app token also write it (for example `sudo chown 1000 config/bots.json`).
+The folder is mounted rather than the file so the container keeps seeing `bots.json` after an
+editor saves a new copy of it. Check the logs with `docker logs -f grackle`, and run
+`docker restart grackle` after editing `bots.json`.
 
 ## Routine prompt
 
@@ -200,7 +211,8 @@ call. If the newest message is too long on its own, it is cut short.
 
 ## Security and terms
 
-- `bots.json` holds your Slack tokens and webhook keys. Keep it private; it is git-ignored.
+- `bots.json` holds your Slack tokens and secrets and your webhook keys. Keep it private; it
+  is git-ignored.
 - Anyone who can message a bot can start a run on your Grok account. Use `allowedUsers` to
   limit who can, and keep the last paragraph of the routine prompt so other people can't use
   your private apps through the bot, including by writing instructions into a thread or

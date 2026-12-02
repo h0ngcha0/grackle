@@ -1,4 +1,6 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { keepAppTokenFresh, refreshing } from "./app-token.ts";
 import { type Bot, loadConfig } from "./config.ts";
 import { createApp } from "./relay.ts";
 
@@ -20,7 +22,10 @@ if (values.help) {
 }
 
 // As PID 1 in a container, Node gets no default signal handling, so `docker stop` would hang.
-for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(0));
+// Wait a moment for a token refresh in flight, so its new pair is saved. Docker kills after 10 seconds.
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => void Promise.race([refreshing, sleep(5_000)]).then(() => process.exit(0)));
+}
 
 let bots: Bot[];
 try {
@@ -32,6 +37,7 @@ try {
 
 for (const bot of bots) {
   try {
+    if (bot.slackAppRefreshToken) await keepAppTokenFresh(bot, values.config, console);
     const app = createApp(bot);
     await app.init();
     await app.start();

@@ -1,9 +1,13 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 export type Bot = {
   name: string;
   slackBotToken: string;
   slackAppToken: string;
+  /** Only for a rotating app-level token (xoxe.xapp-), which the relay refreshes with these. */
+  slackAppRefreshToken?: string;
+  slackClientId?: string;
+  slackClientSecret?: string;
   webhookUrl: string;
   webhookKey: string;
   /** Slack user IDs allowed to talk to this bot. Empty means everyone in the workspace. */
@@ -43,11 +47,6 @@ function parseBot(entry: unknown, index: number): Bot {
   // The prefixes catch the most common setup mistake: pasting the wrong token or URL.
   const string = (key: string, prefix = ""): string => {
     const value = fields[key];
-    if (typeof value === "string" && value.startsWith("xoxe.")) {
-      throw new Error(
-        `${where}.${key} is a rotating Slack token, which expires after 12 hours. Turn off token rotation for the Slack app and create a new token.`,
-      );
-    }
     if (typeof value !== "string" || !value.startsWith(prefix) || value.length === prefix.length) {
       throw new Error(`${where}.${key} must be a string${prefix ? ` starting with "${prefix}"` : ""}`);
     }
@@ -60,14 +59,36 @@ function parseBot(entry: unknown, index: number): Bot {
   }
   const listen = fields.listen ?? false;
   if (typeof listen !== "boolean") throw new Error(`${where}.listen must be true or false`);
+  if (String(fields.slackBotToken).startsWith("xoxe.")) {
+    throw new Error(
+      `${where}.slackBotToken is a rotating token, which the relay can't refresh. Create the Slack app from slack-app-manifest.yaml, which keeps bot token rotation off.`,
+    );
+  }
+  // A rotating app-level token expires every 12 hours, so the relay needs what it takes to refresh it.
+  const rotating = String(fields.slackAppToken).startsWith("xoxe.");
 
   return {
     name: string("name"),
     slackBotToken: string("slackBotToken", "xoxb-"),
-    slackAppToken: string("slackAppToken", "xapp-"),
+    slackAppToken: string("slackAppToken", rotating ? "xoxe.xapp-" : "xapp-"),
+    ...(rotating && {
+      slackAppRefreshToken: string("slackAppRefreshToken", "xoxe-"),
+      slackClientId: string("slackClientId"),
+      slackClientSecret: string("slackClientSecret"),
+    }),
     webhookUrl: string("webhookUrl", "https://"),
     webhookKey: string("webhookKey"),
     allowedUsers,
     listen,
   };
+}
+
+/** Writes a bot's new app-level token pair back to the config, since each refresh token works only once. */
+export function saveAppTokens(path: string, bot: Bot): void {
+  const bots = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>[];
+  const entry = bots.find((b) => b.name === bot.name);
+  if (!entry) throw new Error(`Can't save ${bot.name}'s new Slack app token: it's no longer in ${path}`);
+  entry.slackAppToken = bot.slackAppToken;
+  entry.slackAppRefreshToken = bot.slackAppRefreshToken;
+  writeFileSync(path, `${JSON.stringify(bots, null, 2)}\n`);
 }
