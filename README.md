@@ -129,26 +129,34 @@ npm start
 
 `npm start -- --config path/to/bots.json` reads the config from somewhere else.
 
-### On a server, with Docker
+### With Docker
 
-Run `npm run add-bot` on your computer, then copy `bots.json` to the server and run:
+Build the image:
 
 ```bash
 docker build -t grackle .
-mkdir -p config && mv bots.json config/ && sudo chown 1000 config/bots.json
+```
+
+To build on one kind of machine for another, for example on an Apple silicon Mac for an x86
+server:
+
+```bash
+docker buildx build --platform linux/amd64 -t grackle .
+```
+
+How and where you run it is up to you. The container reads `/config/bots.json` and runs as user
+ID 1000, so that user needs to be able to read the file, and to write it when a bot has a
+rotating app token. `npm run add-bot` makes `bots.json` readable only by you. Mount the folder
+that holds `bots.json` rather than the file, so the container keeps seeing it after an editor
+saves a new copy. For example:
+
+```bash
 docker run -d --name grackle --restart unless-stopped -v "$PWD/config:/config" grackle
 ```
 
-The container runs as user ID 1000. `npm run add-bot` makes `bots.json` readable only by you,
-so the `chown` lets the container read it, and write it when it refreshes a rotating app
-token. The folder is mounted rather than the file so the container keeps seeing `bots.json`
-after an editor saves a new copy of it. Check the logs with `docker logs -f grackle`, and run
-`docker restart grackle` after editing `bots.json`.
-
-To add a bot later, start from the server's copy, since the relay may have refreshed tokens in
-it: run `docker stop grackle`, copy `config/bots.json` to your computer, run
-`npm run add-bot -- --config <that copy>`, copy it back over `config/bots.json`, and run
-`docker start grackle`.
+To add a bot later, start from the running relay's copy of `bots.json`, since it may have
+refreshed tokens in it: stop the relay, run `npm run add-bot -- --config <that copy>`, put the
+file back, and start the relay again.
 
 ## Routine prompt
 
