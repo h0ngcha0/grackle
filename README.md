@@ -143,7 +143,8 @@ This routine runs for messages in Slack. The webhook's JSON body has:
    to you by name. Leave alone messages meant for someone else, and messages that @mention
    you, which get their own run. If you won't reply, stop here and post nothing.
 2. Write your reply the way you normally would. Use Slack formatting: *bold*, _italic_,
-   bullet lists and <https://example.com|links>, but no # headings.
+   bullet lists and <https://example.com|links>, but no # headings. Keep the links: when you
+   mention an article, a dataset, a lead or anything else that has a URL, link to it.
 3. Post it with the Slack Web API, using the SLACK_BOT_TOKEN secret:
      POST https://slack.com/api/chat.postMessage
      Authorization: Bearer <SLACK_BOT_TOKEN>
