@@ -11,7 +11,17 @@ import { type NameOf, nameLookup, postWebhook } from "./relay.ts";
 import { createAppUrl, dmSender, type Envelope, manifestFor, routineRequest, secretName } from "./setup.ts";
 import { asked, banner, bold, fail, hideEcho, hint, literal, ok, opened, say, step, tip, todo, waiting, warn, wrap } from "./terminal.ts";
 
-const configPath = parseArgs({ options: { config: { type: "string", short: "c", default: "bots.json" } } }).values.config;
+const { values: args } = parseArgs({
+  options: {
+    config: { type: "string", short: "c", default: "bots.json" },
+    help: { type: "boolean", short: "h" },
+  },
+});
+if (args.help) {
+  console.log("Usage: npm run add-bot -- [--config bots.json]\n\nWalks you through adding one Grok Bot to Slack, then saves it to the config.");
+  process.exit(0);
+}
+const configPath = args.config;
 
 // Reading lines as a stream keeps answers that arrive before their question, like a multi-line paste.
 const input = createInterface({ input: process.stdin });
@@ -135,11 +145,11 @@ async function openSocket(appToken: string, onEnvelope: (envelope: Envelope) => 
  * Asks who's running add-bot. Whoever DMs the bot the code shown here is them, since nobody else
  * sees it. Otherwise they paste their member ID and confirm the name that goes with it.
  */
-async function askMemberId(appToken: string, nameOf: NameOf, listen: boolean): Promise<string> {
+async function askMemberId(appToken: string, nameOf: NameOf, offerCode: boolean): Promise<string> {
   const code = String(randomInt(100_000, 1_000_000));
   let sender: string | undefined;
   // Closed before grackle starts, since Slack gives each event to only one of an app's connections.
-  const socket = listen ? await openSocket(appToken, (envelope) => (sender ??= dmSender(envelope, code))).catch(() => undefined) : undefined;
+  const socket = offerCode ? await openSocket(appToken, (envelope) => (sender ??= dmSender(envelope, code))).catch(() => undefined) : undefined;
   const listening = Boolean(socket?.appId);
   if (listening) todo(`To find your member ID, search Slack for ${name} and send it this code: ${bold(code)}. It won't answer yet.`);
   try {
@@ -200,7 +210,7 @@ async function checkDm(slack: webApi.WebClient, channel: string, setupTs: string
       );
   }
 
-  // Slack apps made before add-bot asked for reactions:read may not see the 👀.
+  // An app created without reactions:read can't see the 👀.
   const scopes = (await slack.auth.test().catch(() => undefined))?.response_metadata?.scopes ?? [];
   if (!scopes.includes("reactions:read")) {
     todo(`Once grackle runs, send ${name} a message in your Slack DMs. A 👀 on it means grackle heard it.`);
@@ -238,8 +248,7 @@ async function checkDm(slack: webApi.WebClient, channel: string, setupTs: string
 // Check the config can be loaded and saved now, rather than after the whole walkthrough.
 let bots: Bot[] = [];
 try {
-  bots = existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")) : [];
-  parseConfig(bots);
+  bots = parseConfig(existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")) : []);
   accessSync(existsSync(configPath) ? configPath : dirname(configPath), constants.W_OK);
 } catch (err) {
   console.error(`Can't use ${configPath}: ${(err as Error).message}`);
@@ -307,7 +316,8 @@ const slackBotToken = await ask(
   { mask: true },
 );
 ok(`${name} is in the ${bold(workspace)} workspace.`);
-const nameOf = nameLookup(slackAs(slackBotToken));
+const slack = slackAs(slackBotToken);
+const nameOf = nameLookup(slack);
 // The member ID decides who may use your private apps through the bot, so a guess needs a typed yes.
 const owner = await primaryOwner(slackBotToken);
 // grackle may already run the app of a bot being replaced, and would lose events to add-bot's listening.
@@ -344,7 +354,6 @@ saveBot(configPath, bot);
 step(4, `Saved ${name} to ${configPath}`);
 tip("From here on, Ctrl+C only skips the checks.");
 
-const slack = slackAs(slackBotToken);
 // A member ID as the channel posts in that person's DM with the bot. The reply says which channel that is.
 const dm = await slack.chat
   .postMessage({ channel: memberId, text: `Setting up ${name} with grackle. Grok's hello should show up in this thread.` })

@@ -6,11 +6,12 @@ import { type Bot, loadConfig } from "./config.ts";
 import { createApp } from "./relay.ts";
 import { runBots } from "./run-bots.ts";
 
-const USAGE = `Usage: grackle [--config bots.json]
+const USAGE = `Usage: npm start -- [--config bots.json]
 
-Connects every bot in the config to Slack and relays its @mentions and DMs
-to that bot's Grok Bot webhook routine. Bots added to, changed in or removed
-from the config while it runs are connected, reconnected or disconnected.`;
+Connects every bot in the config to Slack and relays its @mentions, DMs and,
+for bots with "listen", conversations in its channels and group DMs to that
+bot's Grok Bot webhook routine. Bots added to, changed in or removed from the
+config while it runs are connected, reconnected or disconnected.`;
 
 // How often to look for changes to the config, and to retry bots that couldn't connect.
 const WATCH_MS = 2_000;

@@ -30,6 +30,9 @@ export type SlackMessage = {
   text?: string;
 };
 
+/** Where a message sits: its channel, and its thread if it has one. */
+const keyOf = (msg: SlackMessage) => `${msg.channel}:${msg.thread_ts ?? ""}`;
+
 type EarlierMessage = {
   ts?: string;
   user?: string;
@@ -127,7 +130,7 @@ export async function relay(
   const threadTs = kind === "mention" ? (msg.thread_ts ?? msg.ts) : (msg.thread_ts ?? null);
   const fromBot = Boolean(msg.bot_id);
   // Keyed on where the bot wrote, so its top-level messages share one allowance per channel.
-  if (fromBot && !botRuns(`${msg.channel}:${msg.thread_ts ?? ""}`)) {
+  if (fromBot && !botRuns(keyOf(msg))) {
     log.warn(`${bot.name}: not answering bots here again: ${BOT_RUNS_PER_CONVERSATION} bot requests within the hour`);
     return;
   }
@@ -204,7 +207,6 @@ export function runLimit(max: number, windowMs: number): (key: string) => boolea
  */
 export function batcher(quietMs: number, maxWaitMs: number, send: (msg: SlackMessage) => unknown, stopped: AbortSignal) {
   const pending = new Map<string, { timer: NodeJS.Timeout; since: number; ts: string }>();
-  const keyOf = (msg: SlackMessage) => `${msg.channel}:${msg.thread_ts ?? ""}`;
   const drop = (key: string) => {
     clearTimeout(pending.get(key)?.timer);
     pending.delete(key);

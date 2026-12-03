@@ -1,8 +1,10 @@
 {
   "name": "grackle",
   "version": "0.1.0",
+  "private": true,
   "description": "Bring your Grok Bots into Slack as their own @-mentionable teammates.",
   "license": "MIT",
+  "repository": "github:h0ngcha0/grackle",
   "type": "module",
   "engines": {
     "node": ">=22.18"

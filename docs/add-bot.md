@@ -192,7 +192,7 @@ both:
   › Send Qi a test run after saving? It should say hello in your Slack
     DMs within minutes. (Y/n)
 
- 4  Saved Qi to bots.json ───────────────────────────────────────── 4/5
+ 4  Saved Qi to bots.json ────────────────────────────────────────── 4/5
     From here on, Ctrl+C only skips the checks.
   ✓ Grok accepted the test run.
 ```
@@ -247,4 +247,4 @@ DMs to Qi work right away. To use Qi in a channel, run `/invite @Qi` there and m
 | `No answer after 10 minutes.`, or 👀 appears in Slack but no answer comes | grackle passed the message to Grok. Open Qi's chat in the Grok Bot app to see the run, and approve its Slack post if Grok asks. If the post failed, check Qi's `SLACK_BOT_TOKEN_QI_…` secret. |
 | A bot posts as another bot, or its run says Slack's `auth.test` answered with another `user_id` | Two bots saved their tokens under the same secret name. Bots set up before add-bot named secrets after the bot all used `SLACK_BOT_TOKEN`. For each of them, follow steps 1 to 3 of **Set up a bot by hand** under [Configuration](../README.md#configuration): save its token under a name of its own, and ask it to replace its routine's instruction with the new one, rather than create a second routine. Don't run add-bot again for this: it would reset the bot's settings in `bots.json`, which can stay as they are. |
 | `Couldn't pass this on to Qi on Grok (…)` | Grok refused grackle's message. Check that the webhook URL and key in `bots.json` match the routine's **Webhook** section. |
-| `Stopped watching after 30 minutes.` | No new message from you showed up in your DMs with Qi. Once grackle runs, send Qi a new message there, not in a thread, and look for the 👀. |
+| `Stopped watching after 30 minutes.` | add-bot saw no message from you with grackle's 👀 on it. Once grackle runs, send Qi a new message in your DMs, not in a thread, and look for the 👀. If it never comes, see the `No 👀 on your message` row. |

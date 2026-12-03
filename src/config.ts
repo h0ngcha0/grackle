@@ -36,7 +36,7 @@ export function parseConfig(raw: unknown): Bot[] {
     if (names.has(bot.name)) throw new Error(`Duplicate bot name "${bot.name}"`);
     names.add(bot.name);
   }
-  // Each Slack app has its own. Two bots sharing one would spend it from under each other.
+  // Each Slack app has its own refresh token. Two bots sharing one would spend it from under each other.
   const refreshTokens = bots.flatMap((bot) => bot.slackAppRefreshToken ?? []);
   if (new Set(refreshTokens).size < refreshTokens.length) {
     throw new Error("Two bots have the same slackAppRefreshToken, but each Slack app has its own");

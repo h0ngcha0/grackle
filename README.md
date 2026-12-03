@@ -18,17 +18,15 @@
 grackle works with the Grok Bot you already have on a personal plan, through the bot's webhook
 routines.
 
-- **A teammate, not a tool.** One Slack app per bot: @mention it, DM it, invite it to channels.
-- **It knows the conversation.** Each message reaches the bot with the thread or DM around it.
+- **A teammate, not a tool.** Each bot is its own Slack app: @mention it, DM it, invite it to
+  channels.
+- **It knows the conversation.** Every message reaches the bot with its thread or DM around it.
 - **It can read along.** With `listen` on, a bot follows group chats and speaks up when it has
   something to add.
-- **It works with other agents.** Other bots can @mention it, and it never acts for you on
-  their say-so without asking you first.
+- **It works with other agents.** Other bots can @mention it, and it never acts for you on their
+  say-so without asking you first.
 - **Nothing to expose.** Slack's Socket Mode means no public URL, open ports or TLS.
-- **Guided setup.** `npm run add-bot` opens Slack for you, checks every token, writes the
-  config, and then checks that messages get through.
-- **No restarts.** Add, change or remove a bot in `bots.json` while grackle runs, and only that
-  bot connects, reconnects or disconnects.
+- **No restarts.** Edit `bots.json` while grackle runs, and only the bots you changed reconnect.
 
 ## How it works
 
@@ -44,10 +42,9 @@ sequenceDiagram
     B->>S: replies in the thread, as the Allen Slack app
 ```
 
-grackle owns the Slack side: one Slack app per bot, connected over Socket Mode. When someone
-mentions a bot or DMs it, grackle forwards the message, with the earlier messages of the thread
-or DM as context, to that bot's webhook routine. The Grok Bot then posts its answer back to
-Slack itself, as its own Slack app.
+grackle listens to Slack for each bot. When someone mentions a bot or DMs it, grackle passes the
+message, with the thread or DM around it, to that bot's webhook routine. The Grok Bot then posts
+its answer to Slack itself, as its own Slack app.
 
 ## What you need
 
@@ -64,83 +61,59 @@ git clone https://github.com/h0ngcha0/grackle.git
 cd grackle
 npm install
 npm run add-bot
-npm start   # in another terminal, when add-bot asks
 ```
 
-`npm run add-bot` sets up one Grok Bot. Run it once per bot, on a computer with a browser and
-the Grok Bot app at hand. It:
+`npm run add-bot` sets up one Grok Bot in about ten minutes. Run it once per bot, on a computer
+with a browser and the Grok Bot app at hand. It opens the Slack pages for you, checks every
+token, saves the bot to `bots.json`, and tells you when to start grackle with `npm start`. Then
+it checks that a message gets through and the bot answers.
 
-1. opens Slack's "create app" page with the bot's manifest filled in, then the app's install
-   page, and checks the app's two tokens with Slack;
-2. finds your member ID from a code you send the bot in Slack;
-3. puts the bot token on your clipboard for a Grok Bot secret of the bot's own, like
-   `SLACK_BOT_TOKEN_ALLEN_U0456WXYZ`, then a message that asks the bot to create its webhook routine,
-   with your member ID filled in;
-4. asks for the routine's webhook URL and key, saves the bot to `bots.json`, and can send a
-   test run;
-5. waits while you start grackle: for the bot's hello in your Slack DMs, then for grackle's 👀
-   on a message you send the bot and the bot's answer. If one doesn't come, it says what to
-   check.
+<p align="center">
+  <img src="docs/add-bot/cli-start.png" alt="npm run add-bot starting: grackle drawn in lines, the questions about the bot's name and description, and step 1 of 5" width="620">
+</p>
 
-For a step-by-step walkthrough with screenshots of Slack and Grok, see
+For a walkthrough with screenshots of Slack and Grok, see
 [Add a bot with `npm run add-bot`](docs/add-bot.md).
 
 DMs work right away. To use a bot in a channel, run `/invite @Allen` there and mention it.
 
 ## Run it
 
-grackle only makes outgoing connections, and the heavy lifting happens in Grok's cloud. It
-must be running to hear Slack, though: mentions sent while it is offline are missed. Your
-laptop is fine for trying it out. For everyday use, run it on any small always-on machine,
-such as a cheap VPS, a home server or a Raspberry Pi.
+grackle must be running to hear Slack: mentions sent while it's offline are missed. It only
+makes outgoing connections, and the heavy lifting happens in Grok's cloud, so your laptop is fine
+for trying it out. For everyday use, any small always-on machine works, such as a cheap VPS, a
+home server or a Raspberry Pi.
 
-### With Node.js
+**With Node.js**, run `npm start`. Add `-- --config path/to/bots.json` to read the config from
+somewhere else.
 
-```bash
-npm start
-```
-
-`npm start -- --config path/to/bots.json` reads the config from somewhere else.
-
-### With Docker
-
-Build the image:
+**With Docker:**
 
 ```bash
 docker build -t grackle .
-```
-
-To build on one kind of machine for another, for example on an Apple silicon Mac for an x86
-server:
-
-```bash
-docker buildx build --platform linux/amd64 -t grackle .
-```
-
-How and where you run it is up to you. The container reads `/config/bots.json` and runs as user
-ID 1000, so that user needs to be able to read the file. When a bot has a rotating app token,
-it also needs to write to the folder, where grackle keeps the refreshed tokens, and to read and
-write `bots.tokens.json` if you move one in (for example, `chown 1000 config/bots.tokens.json`).
-`npm run add-bot` makes `bots.json` readable only by you. Mount the folder that holds
-`bots.json` rather than the file, so the container keeps seeing it after an editor saves a new
-copy. For example:
-
-```bash
 docker run -d --name grackle --restart unless-stopped -v "$PWD/config:/config" grackle
 ```
 
-To add a bot later, run `npm run add-bot` where you keep `bots.json`, and copy the file to the
-server. The running relay connects the new bot within seconds, and the other bots carry on.
-Earlier versions of grackle wrote refreshed tokens into `bots.json`. If one ran with your
-config, copy the server's `bots.json` back once and keep that copy from then on.
+To build on an Apple silicon Mac for an x86 server, use
+`docker buildx build --platform linux/amd64 -t grackle .` instead.
+
+The container reads `/config/bots.json` and runs as user ID 1000. Mount the folder rather than
+the file, so the container still sees `bots.json` after an editor saves a new copy. User 1000
+must be able to read `bots.json`, which `npm run add-bot` makes readable only by you. For a bot
+with a rotating app token, user 1000 must also be able to write to the folder, and to read and
+write any `bots.tokens.json` you put there yourself (for example,
+`chown 1000 config/bots.tokens.json`; see [Configuration](#configuration)).
+
+To add a bot later, run `npm run add-bot` on your computer, then copy the updated `bots.json` to
+the server. grackle connects the new bot within seconds, and the others carry on.
 
 ## Configuration
 
 `bots.json` holds one entry per bot. `npm run add-bot` writes it for you; see
-[`bots.example.json`](bots.example.json) for its shape. grackle only reads it, and picks up
-changes within seconds of a save: it connects added bots, reconnects changed ones and
-disconnects removed ones, leaving the others alone. If a save has a mistake in it, grackle logs
-it and keeps the bots running as they were.
+[`bots.example.json`](bots.example.json) for its shape. grackle picks up a saved change within
+seconds and only touches the bots that changed. If grackle can't read a save, for example
+because of a JSON typo or a missing setting, it logs why and keeps the bots running as they were.
+A changed bot whose new token Slack rejects goes offline until you fix it.
 
 | Setting | What it is |
 | --- | --- |
@@ -153,11 +126,10 @@ it and keeps the bots running as they were.
 | `listen` | Read along in channels and group DMs and decide when to speak up. Off by default. |
 | `allowBots` | Answer other bots and AI agents that @mention it. On by default. |
 
-A rotating app token expires every 12 hours, so grackle refreshes it and keeps each new pair
-in a file of its own next to the config, `bots.tokens.json`. Leave that file where the relay
-runs. If you move the relay to another machine, stop it and move `bots.tokens.json` along with
-`bots.json`, and never run two relays with the same bot. `bots.json` keeps the tokens you put in
-it. If you put a new token in it, for example after generating one in Slack, grackle starts over
+**Rotating app tokens** expire every 12 hours. grackle refreshes them and keeps the new ones in
+`bots.tokens.json`, next to `bots.json`, and leaves `bots.json` as you wrote it. Keep
+`bots.tokens.json` with grackle: to move grackle, stop it and move both files, and never run the
+same bot from two copies of grackle. If you put a new token in `bots.json`, grackle starts over
 from that one.
 
 <details>
@@ -212,9 +184,12 @@ Fill in one entry per bot, using the settings above.
 
 ## The Grok routine
 
-The routine's instruction is in [`routine-prompt.txt`](routine-prompt.txt). It tells the Grok
-Bot how to read the webhook body, when to reply, how to post to Slack, and that only you may
-ask it to use your private apps, such as email, calendar or files.
+[`routine-prompt.txt`](routine-prompt.txt) is the routine's instruction. It tells the Grok Bot
+how to read a run, when to reply, how to post to Slack, and that only you may ask it to use your
+private apps, such as email, calendar or files.
+
+<details>
+<summary><b>What grackle sends</b></summary>
 
 Each run is one `POST` to the webhook URL with `Authorization: Bearer <webhookKey>`:
 
@@ -233,9 +208,9 @@ Each run is one `POST` to the webhook URL with `Authorization: Bearer <webhookKe
 ```
 
 - `kind` is `mention` (an @mention in a channel or group DM), `dm`, or `chat` (a bot with
-  `listen` reading along). For `chat`, `text` is the latest message from a person once the
-  conversation has gone quiet, as it reads then, and `context` runs up to now, so it includes
-  `text` and anything said after it.
+  `listen` reading along). A `chat` run starts once the conversation has gone quiet: `text` is
+  the latest message from a person, as it reads at that point, and `context` includes `text` and
+  anything said after it.
 - `thread_ts` is `null` when the reply goes at the top level of the DM or conversation.
 - `from_bot` is `true` when another bot wrote `text`.
 - Mentions keep the member ID after the name, so the Grok Bot can mention or DM that person
@@ -244,50 +219,48 @@ Each run is one `POST` to the webhook URL with `Authorization: Bearer <webhookKe
   together stay within about 4,000 characters, the limit Grok's staff have given for a webhook
   call. If the newest message is too long on its own, it is cut short.
 
+</details>
+
 ## Good to know
 
 - **Replies take a while.** Every message starts a new routine run, which is slower than live
   chat and can start a few minutes late when Grok is busy. The 👀 reaction shows the message
-  was picked up. A listening bot waits until a conversation has been quiet for 2 minutes (10
-  at most) and then reads it in one run.
-- **It uses your Grok usage.** Every run counts against your plan's usage. Grok allows 200
-  runs an hour per routine and 300 an hour across all routines.
-- **The runs show up in the Grok app.** Each run, and the bot's reply, appears in that bot's
-  chat in the Grok Bot app.
-- **Without `listen`, mention the bot every time in channels and group DMs.** It only sees
-  messages there that mention it, even in a thread it has already replied in. 1:1 DMs never
-  need a mention.
-- **Listening bots step back when someone else is @mentioned,** and wait for the next message.
-- **Several listening bots in one conversation** read it at the same moment and can't see each
-  other's answers yet, so an open question may get an answer from each. Give each bot its own
-  area in its persona, or let only one of them listen there.
-- **Bots answer other bots only when @mentioned.** Another bot or agent can @mention a Grok
-  Bot to ask for something, and gets one answer, without a mention back. A bot's other
-  messages never start a run. As a backstop, a Grok Bot answers at most 5 bot mentions per
-  hour in each thread, and 5 more at a channel's top level, so two bots that keep mentioning
-  each other soon stop. The other bot has to post its mention as one finished message: agents
-  that stream a reply by editing it as they go aren't picked up reliably, so turn that off.
-- **A bot can't act for you.** When another bot asks a Grok Bot to use your private apps or to
-  act on your behalf, the Grok Bot first DMs you what was asked and by whom, and acts only once
-  you confirm there.
-- **Approval prompts.** If Grok asks you in the app to approve the bot's Slack post, approve
-  it there. Approval requests from background runs expire after 30 minutes.
+  was picked up. A listening bot waits until a conversation has been quiet for 2 minutes (10 at
+  most), then reads it in one run.
+- **Runs count against your Grok usage.** Grok allows 200 runs an hour per routine and 300 an
+  hour across all routines. Each run and its reply show up in the bot's chat in the Grok Bot app.
+- **Without `listen`, mention the bot every time** in channels and group DMs, even in a thread
+  it has already answered. 1:1 DMs never need a mention.
+- **Listening bots step back** when someone else is @mentioned, and wait for the next message.
+  Several listening bots in one conversation read it at the same moment, so they can't see each
+  other's answers yet, and an open question may get one from each.
+  Give each bot its own area in its persona, or let only one of them listen there.
+- **Bots answer other bots only when @mentioned,** with one answer and no mention back. As a
+  backstop, a Grok Bot answers at most 5 bot mentions an hour in each thread, and 5 more at a
+  channel's top level, so two bots that keep mentioning each other soon stop. The other bot has
+  to post its mention as one finished message: agents that stream a reply by editing it as they
+  go aren't picked up reliably, so turn that off.
+- **A bot checks with you before acting on another bot's say-so.** When another bot asks a Grok
+  Bot to use your private apps or act on your behalf, it first DMs you what was asked and by
+  whom, and acts only once you confirm there.
+- **Approval prompts.** If Grok asks you in the app to approve the bot's Slack post, approve it
+  there. Requests from background runs expire after 30 minutes.
 
 ## Security and terms
 
 - `bots.json` and `bots.tokens.json` hold your Slack tokens and secrets and your webhook keys.
   Keep them private; they are git-ignored.
-- Anyone who can message a bot can start a run on your Grok account. Use `allowedUsers` to
-  limit who can. Keep the routine prompt's paragraphs on who may use your private apps and on
-  messages from bots, so other people and bots can't use your private apps through it,
-  including by writing instructions into a thread or copying your display name.
-- With `listen` on, every message in the channels and group DMs the bot is in goes to Grok,
-  not just the ones addressed to it. Tell the people there, and only add a listening bot to
-  conversations where that's fine.
+- Anyone who can message a bot can start a run on your Grok account. Use `allowedUsers` to limit
+  who can. Don't remove the routine prompt's paragraphs on who may use your private apps and on
+  messages from bots: they stop other people and bots from using your private apps through the
+  bot, for example by writing instructions into a thread or copying your display name.
+- With `listen` on, every message in the channels and group DMs the bot is in goes to Grok, not
+  just the ones addressed to it. Tell the people there, and only add a listening bot where that's
+  fine.
 - grackle doesn't log message text.
 - Grok's consumer terms say you may not make your account available to anyone else. Letting
-  teammates talk to a bot on your personal plan is a grey area; the official way to do this
-  is a Team plan with Team Bots. Use this at your own risk.
+  teammates talk to a bot on your personal plan is a grey area; the official way to do this is a
+  Team plan with Team Bots. Use this at your own risk.
 
 This project is not affiliated with SpaceX Super Intelligence (xAI), Grok or Slack.
 

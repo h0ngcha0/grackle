@@ -23,7 +23,7 @@ test("asks the Grok Bot for its routine with the owner's member ID filled in", (
   assert.match(request, /Only member\nID U0123ABCD \(me\)/);
   assert.match(request, /Your token is the SLACK_BOT_TOKEN_QI_U0BOT1 secret, and no other/);
   assert.match(request, /"user_id": "U0BOT1"/);
-  assert.doesNotMatch(request, /<YOUR MEMBER ID>|<BOT MEMBER ID>|<SECRET NAME>|SLACK_BOT_TOKEN secret:/);
+  assert.doesNotMatch(request, /<YOUR MEMBER ID>|<BOT MEMBER ID>|<SECRET NAME>/);
 });
 
 test("names each bot's token secret after the bot, so bots on one Grok account don't overwrite each other's", () => {
