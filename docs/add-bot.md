@@ -41,14 +41,19 @@ The description shows on the bot's Slack profile. Press Enter to use the default
 ## 1. Create the Slack app
 
 add-bot opens Slack's "create app" page with Qi's settings filled in. If no browser opens, copy
-the link it prints instead. Pick your workspace and click **Create**.
+the link it prints instead. Slack warns that a 3rd party created the manifest. That's add-bot,
+so go on.
 
-<!-- screenshot: slack-create-app.png -->
+<img src="add-bot/slack-create-app.png" alt="Slack's Create from a manifest dialog, showing the manifest with Qi's name filled in" width="450">
+
+Below the manifest, pick your workspace and click **Next**, then **Create**.
+
+<img src="add-bot/slack-create-app-workspace.png" alt="The bottom of the same dialog, with the workspace picker and the Next button" width="450">
 
 Next, Slack needs an app-level token, which lets grackle connect to Slack. Go to **Basic
 Information** → **App-Level Tokens** → **Generate Token and Scopes**.
 
-<!-- screenshot: slack-app-level-tokens.png -->
+<img src="add-bot/slack-app-level-tokens.png" alt="The App-Level Tokens section of Basic Information, with the Generate Token and Scopes button" width="560">
 
 Name the token anything you like, for example `grackle`. Only you see the name. Click **Add
 Scope**, choose `connections:write`, then click **Generate**.
@@ -61,7 +66,7 @@ Copy the token, which starts with `xapp-`, and paste it into the terminal:
    Paste the app-level token: xapp-…
 ```
 
-<!-- screenshot: slack-app-token.png -->
+<img src="add-bot/slack-app-token.png" alt="Slack's dialog for an app-level token, with the token blurred" width="450">
 
 add-bot checks the token with Slack before going on. If Slack refuses it, add-bot says so and
 asks again.
@@ -84,7 +89,7 @@ Token**, which starts with `xoxb-`, and paste it:
    Qi is in the Acme workspace.
 ```
 
-<!-- screenshot: slack-install-app.png -->
+<img src="add-bot/slack-install-app.png" alt="The Install App page after installing, with the Bot User OAuth Token blurred" width="640">
 
 Then add-bot asks who you are. It may suggest the workspace's owner. Answer `y` only if that's
 you. Otherwise, paste your own member ID. To find it, open your Slack profile, click **⋮**, then
@@ -93,8 +98,6 @@ you. Otherwise, paste your own member ID. To find it, open your Slack profile, c
 ```
    Your Slack member ID (Slack profile → ⋮ → Copy member ID): U0123ABCD
 ```
-
-<!-- screenshot: slack-member-id.png -->
 
 Your member ID matters. Only this member may ask the bot to use your private apps, such as
 email, calendar or files, or to act for you.
