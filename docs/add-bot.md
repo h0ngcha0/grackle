@@ -131,7 +131,7 @@ terminal.
    Ask Qi to save a secret named SLACK_BOT_TOKEN, paste the bot token, then press Enter.
 ```
 
-<!-- screenshot: grok-save-secret.png -->
+<img src="add-bot/grok-save-secret.png" alt="The Grok Bot app confirming it saved the Slack bot token as a secret" width="560">
 
 Next, add-bot puts a message on your clipboard. It asks Qi to create a routine with a webhook
 trigger, and it holds the routine's instruction with your member ID filled in. Send it to Qi.
@@ -143,7 +143,7 @@ and press Enter.
    Send it to Qi, check the routine's instruction matches it word for word, then press Enter.
 ```
 
-<!-- screenshot: grok-routine.png -->
+<img src="add-bot/grok-routine.png" alt="The routine Qi created, showing the end of its instruction with the member ID filled in (blurred here)" width="560">
 
 If something else replaced what's on your clipboard, type `c` and press Enter to copy it again.
 If add-bot never says something is on your clipboard, your computer has no clipboard command it
@@ -158,7 +158,7 @@ both:
    Paste the webhook key: …
 ```
 
-<!-- screenshot: grok-webhook.png -->
+<img src="add-bot/grok-webhook.png" alt="The routine's Webhook section in the Grok desktop app, with the URL blurred and the key hidden" width="560">
 
 ## 4. Save and say hello
 
