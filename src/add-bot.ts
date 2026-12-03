@@ -48,6 +48,11 @@ function copy(text: string): boolean {
   return commands.some(([command, ...args]) => spawnSync(command, args, { input: text, stdio: ["pipe", "ignore", "ignore"] }).status === 0);
 }
 
+/** Waits for Enter. Typing c first puts text back on the clipboard, in case something else replaced it. */
+async function waitWithCopy(question: string, text: string): Promise<void> {
+  while (/^c$/i.test(await prompt(question))) console.log(copy(text) ? "   Copied it again." : "   Couldn't copy it.");
+}
+
 function openInBrowser(url: string): void {
   const [command, ...args] =
     process.platform === "darwin"
@@ -139,12 +144,12 @@ const allowedUsers = (await yes(`   Let only you talk to ${name} for now?`, fals
 const listen = await yes(`   Let ${name} read along in channels and group DMs and decide when to speak up?`, false);
 
 console.log(`\n3. Set up ${name} in the Grok Bot app`);
-if (copy(slackBotToken)) console.log("   The bot token is on your clipboard.");
-await prompt(`   Ask ${name} to save a secret named SLACK_BOT_TOKEN, paste the bot token, then press Enter. `);
+if (copy(slackBotToken)) console.log("   The bot token is on your clipboard. Type c and press Enter to copy it again.");
+await waitWithCopy(`   Ask ${name} to save a secret named SLACK_BOT_TOKEN, paste the bot token, then press Enter. `, slackBotToken);
 const request = routineRequest(repoFile("routine-prompt.txt"), `${workspace} Slack`, memberId);
-if (copy(request)) console.log(`   A message asking ${name} to create its routine is on your clipboard.`);
+if (copy(request)) console.log(`   A message asking ${name} to create its routine is on your clipboard. Type c and press Enter to copy it again.`);
 else console.log(`   Send ${name} this message:\n\n${request}\n`);
-await prompt(`   Send it to ${name}, check the routine's instruction matches it word for word, then press Enter. `);
+await waitWithCopy(`   Send it to ${name}, check the routine's instruction matches it word for word, then press Enter. `, request);
 console.log("   Open the routine in the Grok desktop app. Its Webhook section has a URL and a key.");
 const webhookUrl = await ask("   Paste the webhook URL: ", (u) => !u.startsWith("https://") && "The webhook URL starts with https://.");
 const webhookKey = (await ask("   Paste the webhook key: ", (k) => !k && "Paste the key.")).replace(/^Bearer\s+/i, "");
