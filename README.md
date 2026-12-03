@@ -77,6 +77,9 @@ the Grok Bot app at hand. It:
 3. asks for the routine's webhook URL and key, saves the bot to `bots.json`, and can send a
    test run so the bot says hello in your Slack DMs.
 
+For a step-by-step walkthrough with screenshots of Slack and Grok, see
+[Add a bot with `npm run add-bot`](docs/add-bot.md).
+
 DMs work right away. To use a bot in a channel, run `/invite @Allen` there and mention it.
 
 ## Run it
