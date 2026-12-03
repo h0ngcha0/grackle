@@ -21,6 +21,8 @@ Then run:
 npm run add-bot
 ```
 
+<img src="add-bot/cli-start.png" alt="add-bot starting: grackle drawn in lines next to its name, the two questions about the bot's name and description, and step 1 with its to-dos" width="620">
+
 add-bot writes nothing to `bots.json` until step 4, so you can stop with Ctrl+C at any point
 before that. After it saves, Ctrl+C only skips the checks that follow. The Slack app you
 created stays, though, and so do the secret and routine in Grok. If you run
@@ -30,8 +32,9 @@ same app's tokens and the same routine's webhook.
 ## Name the bot
 
 ```
-Bot name, as people will see it in Slack (use its Grok name, e.g. Allen): Qi
-Short description for its Slack profile:
+  › Bot name, as people will see it in Slack (use its Grok name, e.g.
+    Allen): Qi
+  › Short description for its Slack profile:
 ```
 
 The name is what people see in Slack. Use the Grok Bot's name, so everyone knows who's
@@ -41,8 +44,8 @@ The description shows on the bot's Slack profile. Press Enter to use the default
 
 ## 1. Create the Slack app
 
-add-bot opens Slack's "create app" page with Qi's settings filled in. If no browser opens, copy
-the link it prints instead. Slack warns that a 3rd party created the manifest. That's add-bot,
+add-bot opens Slack's "create app" page with Qi's settings filled in. If no browser opens, type
+`l` at the prompt and press Enter to see the link. Slack warns that a 3rd party created the manifest. That's add-bot,
 so go on.
 
 <img src="add-bot/slack-create-app.png" alt="Slack's Create from a manifest dialog, showing the manifest with Qi's name filled in" width="450">
@@ -61,10 +64,12 @@ Scope**, choose `connections:write`, then click **Generate**.
 
 <img src="add-bot/slack-generate-token.png" alt="Slack's Generate an app-level token dialog, with a token name filled in and the connections:write scope added" width="600">
 
-Copy the token, which starts with `xapp-`, and paste it into the terminal:
+Copy the token, which starts with `xapp-`, and paste it into the terminal. add-bot then shows
+only its start and end, as it does for every token and key you paste, so a screenshot of the
+terminal doesn't give it away:
 
 ```
-   Paste the app-level token: xapp-…
+  › Paste the app-level token: xapp-1-A01…4e5f
 ```
 
 <img src="add-bot/slack-app-token.png" alt="Slack's dialog for an app-level token, with the token blurred" width="450">
@@ -82,13 +87,13 @@ Grok Bot.
 
 ## 2. Install it in your workspace
 
-add-bot opens the app's **Install App** page, and prints its link in case no browser opened.
-Click **Install**, and then click **Allow**. Copy the **Bot User OAuth Token**, which starts with
+add-bot opens the app's **Install App** page. Type `l` and press Enter for its link if no browser
+opened. Click **Install**, and then click **Allow**. Copy the **Bot User OAuth Token**, which starts with
 `xoxb-`, and paste it:
 
 ```
-   Paste the Bot User OAuth Token (xoxb-…): xoxb-…
-   Qi is in the Acme workspace.
+  › Paste the Bot User OAuth Token (xoxb-…): xoxb-12345…1234
+  ✓ Qi is in the Acme workspace.
 ```
 
 <img src="add-bot/slack-install-app.png" alt="The Install App page after installing, with the Bot User OAuth Token blurred" width="640">
@@ -97,9 +102,11 @@ Then add-bot asks who you are. It may suggest the workspace's owner. Answer `y` 
 you. Otherwise, add-bot shows a code for you to send Qi, which tells it your member ID:
 
 ```
-   To find your member ID, search Slack for Qi and send it this code: 482913. It won't answer yet.
-   Then press Enter. Or paste your member ID (Slack profile → ⋮ → Copy member ID):
-   The code came from Jane (U0123ABCD).
+  · To find your member ID, search Slack for Qi and send it this code:
+    482913. It won't answer yet.
+  › Then press Enter. Or paste your member ID (Slack profile → ⋮ → Copy
+    member ID):
+  ✓ The code came from Jane (U0123ABCD).
 ```
 
 Search Slack for Qi, open its DM, and send the code. Then press Enter in the terminal. Only you
@@ -117,8 +124,9 @@ Two more questions. The capital letter in `(y/N)` is what pressing Enter answers
 yes:
 
 ```
-   Let only you talk to Qi for now? (y/N)
-   Let Qi read along in channels and group DMs and decide when to speak up? (y/N)
+  › Let only you talk to Qi for now? (y/N)
+  › Let Qi read along in channels and group DMs and decide when to speak
+    up? (y/N)
 ```
 
 - **Let only you talk to Qi.** `y` is the safe start. Qi then answers only you, and ignores
@@ -138,8 +146,10 @@ named `SLACK_BOT_TOKEN_QI_U0456WXYZ`, and paste the token when Qi asks for it. T
 terminal.
 
 ```
-   The bot token is on your clipboard. Type c and press Enter to copy it again.
-   Ask Qi to save a secret named SLACK_BOT_TOKEN_QI_U0456WXYZ, paste the bot token, then press Enter.
+  ✓ The bot token is on your clipboard.
+    Type c and press Enter to copy it again.
+  › Ask Qi to save a secret named SLACK_BOT_TOKEN_QI_U0456WXYZ, paste
+    the bot token, then press Enter.
 ```
 
 The name ends with Qi's name and its Slack member ID, because the Grok Bots on one Grok account
@@ -155,8 +165,10 @@ Then check that the instruction of the routine Qi created matches the message wo
 and press Enter.
 
 ```
-   A message asking Qi to create its routine is on your clipboard. Type c and press Enter to copy it again.
-   Send it to Qi, check the routine's instruction matches it word for word, then press Enter.
+  ✓ A message asking Qi to create its routine is on your clipboard.
+    Type c and press Enter to copy it again.
+  › Send it to Qi, check the routine's instruction matches it word for
+    word, then press Enter.
 ```
 
 If something else replaced what's on your clipboard, type `c` and press Enter to copy it again.
@@ -168,8 +180,8 @@ Open the routine in the Grok desktop app. Its **Webhook** section has a URL and 
 both:
 
 ```
-   Paste the webhook URL: https://…
-   Paste the webhook key: …
+  › Paste the webhook URL: https://…
+  › Paste the webhook key: f3c9e1a27b…9a0d
 ```
 
 <img src="add-bot/grok-webhook.png" alt="The routine's Webhook section in the Grok desktop app, with the URL blurred and the key hidden" width="560">
@@ -177,10 +189,12 @@ both:
 ## 4. Save and send a test run
 
 ```
-   Send Qi a test run after saving? It should say hello in your Slack DMs within minutes. (Y/n)
+  › Send Qi a test run after saving? It should say hello in your Slack
+    DMs within minutes. (Y/n)
 
-4. Saved Qi to bots.json. From here on, Ctrl+C only skips the checks.
-   Grok accepted the test run.
+ 4  Saved Qi to bots.json ───────────────────────────────────────── 4/5
+    From here on, Ctrl+C only skips the checks.
+  ✓ Grok accepted the test run.
 ```
 
 add-bot saves Qi to `bots.json` and posts a setup message in your DMs with Qi. With the test
@@ -189,16 +203,7 @@ routine, so it arrives within minutes, even while grackle isn't running.
 
 ## 5. Start grackle with Qi
 
-```
-5. Start grackle with Qi
-   Copy bots.json to where grackle runs, or start grackle here in another terminal with npm start. A running relay connects Qi within seconds.
-   Meanwhile, add-bot waits for Qi's hello, in a thread under its setup message in your Slack DMs.
-   If Grok asks you to approve Qi's Slack post, approve it in the Grok Bot app.
-   ✓ Qi said hello.
-   Once grackle runs, send Qi a new message in your Slack DMs, not in a thread. add-bot watches for grackle's 👀 on it, and for Qi's answer.
-   ✓ grackle heard your message (👀).
-   ✓ Qi answered. It's all set.
-```
+<img src="add-bot/cli-step-5.png" alt="Step 5 in add-bot: the npm start command, then a check mark each for Qi's hello, grackle's 👀 on your message, and Qi's answer" width="620">
 
 Start grackle while add-bot waits:
 
@@ -208,7 +213,8 @@ Start grackle while add-bot waits:
   still list your other bots, because grackle disconnects any bot missing from it (see
   [Before you start](#before-you-start)).
 
-Meanwhile, add-bot waits up to 10 minutes for Qi's hello. If Grok asks you in the app to
+Meanwhile, add-bot waits up to 10 minutes for Qi's hello, with three typing dots and a clock
+while it waits. If Grok asks you in the app to
 approve Qi's Slack post, approve it there. The request expires after 30 minutes.
 
 <img src="add-bot/slack-hello.png" alt="Qi's hello in Slack DMs after the test run" width="470">
@@ -230,7 +236,7 @@ DMs to Qi work right away. To use Qi in a channel, run `/invite @Qi` there and m
 | What you see | What to do |
 | --- | --- |
 | `Slack didn't accept that token. Copy it again.` | Copy the whole token again. For the bot token, make sure the app is installed. |
-| `That bot token rotates, which the relay can't refresh.` | Bot token rotation was turned on for the app. Create the app again from the link add-bot printed. |
+| `That bot token rotates, which the relay can't refresh.` | Bot token rotation was turned on for the app. Press Ctrl+C and run add-bot again, which opens the "create app" page for a new app. |
 | `The code hasn't reached Qi yet.` | Check that you sent the code to Qi, the app you just installed, then press Enter again. Or paste your member ID. |
 | `Slack has no member with that ID.` | Copy your member ID again: Slack profile → **⋮** → **Copy member ID**. |
 | You lost what was on the clipboard | Type `c` and press Enter at that step. If it says `Couldn't copy it.`, copy the token from Slack's **Install App** page instead. |
