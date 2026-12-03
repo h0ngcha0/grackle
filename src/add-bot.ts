@@ -97,8 +97,8 @@ const url = createAppUrl(manifestFor(repoFile("slack-app-manifest.yaml"), name, 
 openInBrowser(url);
 console.log(`   Slack's "create app" page should have opened with ${name} filled in. If it didn't, open:\n   ${url}`);
 console.log("   Pick your workspace and click Create.");
-console.log("   Then go to Basic Information → App-Level Tokens → Generate Token and Scopes,");
-console.log("   add the connections:write scope and generate.");
+console.log("   Then go to Basic Information → App-Level Tokens → Generate Token and Scopes.");
+console.log("   Name it anything, like grackle (only you see it), add the connections:write scope and generate.");
 console.log(`   Optional: under Display Information on the same page, give ${name} its Grok picture.`);
 const slackAppToken = await ask("   Paste the app-level token: ", async (token) => {
   if (!/^(xoxe\.)?xapp-/.test(token)) return "That isn't an app-level token: it starts with xapp- or xoxe.xapp-.";

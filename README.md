@@ -162,8 +162,9 @@ These are the steps `npm run add-bot` walks you through. The examples use a bot 
 1. Go to [api.slack.com/apps](https://api.slack.com/apps) → **Create New App** → **From a
    manifest**, pick your workspace and paste [`slack-app-manifest.yaml`](slack-app-manifest.yaml).
    Replace `Allen` with your bot's name.
-2. **Basic Information** → **App-Level Tokens** → **Generate Token and Scopes**, add the
-   `connections:write` scope and generate. This `xapp-…` token is the `slackAppToken`.
+2. **Basic Information** → **App-Level Tokens** → **Generate Token and Scopes**, name it anything
+   (like `grackle`), add the `connections:write` scope and generate. This `xapp-…` token is the
+   `slackAppToken`.
 
    If token rotation is on for the app, which can't be undone, the token starts with
    `xoxe.xapp-` and expires every 12 hours. Slack shows it once, together with a refresh token
