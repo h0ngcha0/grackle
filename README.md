@@ -73,8 +73,9 @@ the Grok Bot app at hand. It:
 1. opens Slack's "create app" page with the bot's manifest filled in, then the app's install
    page, and checks the app's two tokens with Slack;
 2. finds your member ID from a code you send the bot in Slack;
-3. puts the bot token on your clipboard for the Grok Bot's `SLACK_BOT_TOKEN` secret, then a
-   message that asks the bot to create its webhook routine, with your member ID filled in;
+3. puts the bot token on your clipboard for a Grok Bot secret of the bot's own, like
+   `SLACK_BOT_TOKEN_ALLEN_U0456WXYZ`, then a message that asks the bot to create its webhook routine,
+   with your member ID filled in;
 4. asks for the routine's webhook URL and key, saves the bot to `bots.json`, and can send a
    test run;
 5. waits while you start grackle: for the bot's hello in your Slack DMs, then for grackle's 👀
@@ -184,12 +185,19 @@ These are the steps `npm run add-bot` walks you through. The examples use a bot 
 
 **2. Give the Grok Bot a webhook routine**
 
-1. In the Grok Bot app, ask Allen to save a secret named `SLACK_BOT_TOKEN`, and paste the
-   `xoxb-…` token when he asks for it.
-2. Create a routine for Allen with a **webhook** trigger, and use
-   [`routine-prompt.txt`](routine-prompt.txt) as its instruction, with `<YOUR MEMBER ID>`
-   replaced by your Slack member ID (Slack profile → ⋮ → **Copy member ID**).
-3. Open the routine's details in the Grok desktop app. The webhook URL is the `webhookUrl` and
+1. Find Allen's member ID: open Allen's Slack profile, click ⋮, then **Copy member ID**. Say
+   it's `U0456WXYZ`.
+2. In the Grok Bot app, ask Allen to save a secret named `SLACK_BOT_TOKEN_ALLEN_U0456WXYZ`, and
+   paste the `xoxb-…` token when he asks for it. Each bot's secret needs a name of its own: the
+   Grok Bots on one Grok account share their secrets, so a second bot saving under the same
+   name would replace the first bot's token, and the first bot would post as the second.
+3. Create a routine for Allen with a **webhook** trigger, and use
+   [`routine-prompt.txt`](routine-prompt.txt) as its instruction, with:
+   - `<YOUR MEMBER ID>` replaced by your own member ID (your Slack profile → ⋮ → **Copy member
+     ID**);
+   - `<BOT MEMBER ID>` replaced by Allen's member ID;
+   - `<SECRET NAME>` replaced by the secret's name.
+4. Open the routine's details in the Grok desktop app. The webhook URL is the `webhookUrl` and
    its key is the `webhookKey`.
 
 **3. Add it to `bots.json`**

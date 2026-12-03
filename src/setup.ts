@@ -23,9 +23,17 @@ export function dmSender(envelope: Envelope, code: string): string | undefined {
   if (event?.type === "message" && event.channel_type === "im" && !event.subtype && !event.bot_id && event.text?.includes(code)) return event.user;
 }
 
-/** The message that asks the Grok Bot to create its webhook routine, with the owner's member ID filled in. */
-export function routineRequest(prompt: string, routineName: string, memberId: string): string {
+/** The Grok Bot secret that holds this bot's Slack token, like SLACK_BOT_TOKEN_DARIO_U0456WXYZ. */
+export function secretName(botName: string, botMemberId: string): string {
+  // A Grok account's bots share their secrets, so a name two bots use lets one overwrite the other's token.
+  // Bot names can repeat, like one Grok Bot in two workspaces, but the bot's member ID is its own.
+  const name = botName.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+  return ["SLACK_BOT_TOKEN", name, botMemberId].filter(Boolean).join("_");
+}
+
+/** The message that asks the Grok Bot to create its webhook routine, with the routine prompt's blanks filled in. */
+export function routineRequest(prompt: string, routineName: string, fill: { memberId: string; botMemberId: string; secret: string }): string {
   return `Create a routine called "${routineName}" with a webhook trigger. Use the text below as its instruction, word for word.
 
-${prompt.replaceAll("<YOUR MEMBER ID>", memberId)}`;
+${prompt.replaceAll("<YOUR MEMBER ID>", fill.memberId).replaceAll("<BOT MEMBER ID>", fill.botMemberId).replaceAll("<SECRET NAME>", fill.secret)}`;
 }

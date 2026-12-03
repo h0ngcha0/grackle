@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { webApi } from "@slack/bolt";
 import { type Bot, parseConfig, saveBot } from "./config.ts";
 import { type NameOf, nameLookup, postWebhook } from "./relay.ts";
-import { createAppUrl, dmSender, type Envelope, manifestFor, routineRequest } from "./setup.ts";
+import { createAppUrl, dmSender, type Envelope, manifestFor, routineRequest, secretName } from "./setup.ts";
 
 const configPath = parseArgs({ options: { config: { type: "string", short: "c", default: "bots.json" } } }).values.config;
 
@@ -166,7 +166,7 @@ async function checkDm(slack: webApi.WebClient, channel: string, setupTs: string
     console.log(
       hello
         ? `   ✓ ${name} said hello.`
-        : `   No hello after 10 minutes. Open ${name}'s chat in the Grok Bot app, where the run shows up, and approve its Slack post if Grok asks. If the post failed, check the SLACK_BOT_TOKEN secret and the routine's instruction.`,
+        : `   No hello after 10 minutes. Open ${name}'s chat in the Grok Bot app, where the run shows up, and approve its Slack post if Grok asks. If the post failed, check the ${secret} secret and the routine's instruction.`,
     );
   }
 
@@ -257,12 +257,14 @@ if (appId) {
 }
 console.log(`   ${appId ? "Click" : "Go to Install App, click"} Install, and then Allow.`);
 let workspace = "";
+let botMemberId = "";
 const slackBotToken = await ask("   Paste the Bot User OAuth Token (xoxb-…): ", async (token) => {
   if (token.startsWith("xoxe.")) return "That bot token rotates, which the relay can't refresh. Create the app again from the link above.";
   if (!token.startsWith("xoxb-")) return "The Bot User OAuth Token starts with xoxb-.";
   const auth = await slackAs(token).auth.test().catch(() => undefined);
   if (!auth) return "Slack didn't accept that token. Copy it again.";
   workspace = auth.team ?? "";
+  botMemberId = auth.user_id ?? "";
 });
 console.log(`   ${name} is in the ${workspace} workspace.`);
 const nameOf = nameLookup(slackAs(slackBotToken));
@@ -276,8 +278,9 @@ const listen = await yes(`   Let ${name} read along in channels and group DMs an
 
 console.log(`\n3. Set up ${name} in the Grok Bot app`);
 if (copy(slackBotToken)) console.log("   The bot token is on your clipboard. Type c and press Enter to copy it again.");
-await waitWithCopy(`   Ask ${name} to save a secret named SLACK_BOT_TOKEN, paste the bot token, then press Enter. `, slackBotToken);
-const request = routineRequest(repoFile("routine-prompt.txt"), `${workspace} Slack`, memberId);
+const secret = secretName(name, botMemberId);
+await waitWithCopy(`   Ask ${name} to save a secret named ${secret}, paste the bot token, then press Enter. `, slackBotToken);
+const request = routineRequest(repoFile("routine-prompt.txt"), `${workspace} Slack`, { memberId, botMemberId, secret });
 if (copy(request)) console.log(`   A message asking ${name} to create its routine is on your clipboard. Type c and press Enter to copy it again.`);
 else console.log(`   Send ${name} this message:\n\n${request}\n`);
 await waitWithCopy(`   Send it to ${name}, check the routine's instruction matches it word for word, then press Enter. `, request);

@@ -134,18 +134,23 @@ yes:
 ## 3. Set up the bot in the Grok Bot app
 
 add-bot puts the bot token on your clipboard. In the Grok Bot app, ask Qi to save a secret
-named `SLACK_BOT_TOKEN`, and paste the token when Qi asks for it. Then press Enter in the
+named `SLACK_BOT_TOKEN_QI_U0456WXYZ`, and paste the token when Qi asks for it. Then press Enter in the
 terminal.
 
 ```
    The bot token is on your clipboard. Type c and press Enter to copy it again.
-   Ask Qi to save a secret named SLACK_BOT_TOKEN, paste the bot token, then press Enter.
+   Ask Qi to save a secret named SLACK_BOT_TOKEN_QI_U0456WXYZ, paste the bot token, then press Enter.
 ```
 
-<img src="add-bot/grok-save-secret.png" alt="The Grok Bot app confirming it saved the Slack bot token as a secret" width="560">
+The name ends with Qi's name and its Slack member ID, because the Grok Bots on one Grok account
+share their secrets. If two bots saved their tokens under the same name, the second token would
+replace the first, and the first bot would post in Slack as the second. The member ID keeps the
+name unique even when two bots share a name, like one Grok Bot in two Slack workspaces.
 
 Next, add-bot puts a message on your clipboard. It asks Qi to create a routine with a webhook
-trigger, and it holds the routine's instruction with your member ID filled in. Send it to Qi.
+trigger, and it holds the routine's instruction with your member ID, Qi's member ID and the
+secret's name filled in. Before each post, the routine checks with Slack that the token in
+that secret is Qi's own, and posts nothing if it isn't. Send the message to Qi.
 Then check that the instruction of the routine Qi created matches the message word for word,
 and press Enter.
 
@@ -153,8 +158,6 @@ and press Enter.
    A message asking Qi to create its routine is on your clipboard. Type c and press Enter to copy it again.
    Send it to Qi, check the routine's instruction matches it word for word, then press Enter.
 ```
-
-<img src="add-bot/grok-routine.png" alt="The routine Qi created, showing the end of its instruction with the member ID filled in (blurred here)" width="560">
 
 If something else replaced what's on your clipboard, type `c` and press Enter to copy it again.
 If add-bot never says something is on your clipboard, your computer has no clipboard command it
@@ -232,9 +235,10 @@ DMs to Qi work right away. To use Qi in a channel, run `/invite @Qi` there and m
 | `Slack has no member with that ID.` | Copy your member ID again: Slack profile → **⋮** → **Copy member ID**. |
 | You lost what was on the clipboard | Type `c` and press Enter at that step. If it says `Couldn't copy it.`, copy the token from Slack's **Install App** page instead. |
 | `Couldn't post in your Slack DMs with Qi (…)` | The error in brackets says why. If it's `channel_not_found`, the member ID is wrong. Ask Qi to put your member ID in its routine's instruction, rather than creating a second routine. Then run add-bot again with the same app's tokens and the same routine's webhook. |
-| `No hello after 10 minutes.` | Open Qi's chat in the Grok Bot app, where the run shows up. Approve Qi's Slack post if Grok asks. If the post failed, check the `SLACK_BOT_TOKEN` secret and the routine's instruction. |
+| `No hello after 10 minutes.` | Open Qi's chat in the Grok Bot app, where the run shows up. Approve Qi's Slack post if Grok asks. If the post failed, check Qi's `SLACK_BOT_TOKEN_QI_…` secret and the routine's instruction. |
 | `Grok didn't accept the test run` | Check the webhook URL and key in the routine's **Webhook** section, and fix them in `bots.json`. |
 | `No 👀 on your message`, or no 👀 appears on a message in Slack | grackle didn't pick it up. Check that the `bots.json` where grackle runs lists Qi, and that its log says `Qi is connected to Slack`. Messages sent before that are missed, so send yours again. Also check that you're in `allowedUsers`, and that Qi was invited to the channel. |
-| `No answer after 10 minutes.`, or 👀 appears in Slack but no answer comes | grackle passed the message to Grok. Open Qi's chat in the Grok Bot app to see the run, and approve its Slack post if Grok asks. If the post failed, check the `SLACK_BOT_TOKEN` secret. |
+| `No answer after 10 minutes.`, or 👀 appears in Slack but no answer comes | grackle passed the message to Grok. Open Qi's chat in the Grok Bot app to see the run, and approve its Slack post if Grok asks. If the post failed, check Qi's `SLACK_BOT_TOKEN_QI_…` secret. |
+| A bot posts as another bot, or its run says Slack's `auth.test` answered with another `user_id` | Two bots saved their tokens under the same secret name. Bots set up before add-bot named secrets after the bot all used `SLACK_BOT_TOKEN`. For each of them, follow steps 1 to 3 of **Set up a bot by hand** under [Configuration](../README.md#configuration): save its token under a name of its own, and ask it to replace its routine's instruction with the new one, rather than create a second routine. Don't run add-bot again for this: it would reset the bot's settings in `bots.json`, which can stay as they are. |
 | `Couldn't pass this on to Qi on Grok (…)` | Grok refused grackle's message. Check that the webhook URL and key in `bots.json` match the routine's **Webhook** section. |
 | `Stopped watching after 30 minutes.` | No new message from you showed up in your DMs with Qi. Once grackle runs, send Qi a new message there, not in a thread, and look for the 👀. |
