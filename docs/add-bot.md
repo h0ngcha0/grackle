@@ -21,8 +21,9 @@ Then run:
 npm run add-bot
 ```
 
-add-bot writes nothing to `bots.json` until the end, so you can stop with Ctrl+C at any point.
-The Slack app you created stays, though, and so do the secret and routine in Grok. If you run
+add-bot writes nothing to `bots.json` until step 4, so you can stop with Ctrl+C at any point
+before that. After it saves, Ctrl+C only skips the checks that follow. The Slack app you
+created stays, though, and so do the secret and routine in Grok. If you run
 add-bot again, don't create them a second time: close the "create app" page, and paste the
 same app's tokens and the same routine's webhook.
 
@@ -81,8 +82,9 @@ Grok Bot.
 
 ## 2. Install it in your workspace
 
-Go to **Install App**, click **Install**, and then click **Allow**. Copy the **Bot User OAuth
-Token**, which starts with `xoxb-`, and paste it:
+add-bot opens the app's **Install App** page, and prints its link in case no browser opened.
+Click **Install**, and then click **Allow**. Copy the **Bot User OAuth Token**, which starts with
+`xoxb-`, and paste it:
 
 ```
    Paste the Bot User OAuth Token (xoxb-…): xoxb-…
@@ -92,12 +94,21 @@ Token**, which starts with `xoxb-`, and paste it:
 <img src="add-bot/slack-install-app.png" alt="The Install App page after installing, with the Bot User OAuth Token blurred" width="640">
 
 Then add-bot asks who you are. It may suggest the workspace's owner. Answer `y` only if that's
-you. Otherwise, paste your own member ID. To find it, open your Slack profile, click **⋮**, then
-**Copy member ID**.
+you. Otherwise, add-bot shows a code for you to send Qi, which tells it your member ID:
 
 ```
-   Your Slack member ID (Slack profile → ⋮ → Copy member ID): U0123ABCD
+   To find your member ID, search Slack for Qi and send it this code: 482913. It won't answer yet.
+   Then press Enter. Or paste your member ID (Slack profile → ⋮ → Copy member ID):
+   The code came from Jane (U0123ABCD).
 ```
+
+Search Slack for Qi, open its DM, and send the code. Then press Enter in the terminal. Only you
+see the code, so a message with it can only come from you.
+
+You can paste your member ID instead. To find it, open your Slack profile, click **⋮**, then
+**Copy member ID**. add-bot then shows the name that goes with it, and you type `y` if it's
+yours. When you replace a bot that's already in `bots.json`, add-bot asks for the pasted member
+ID straight away, since grackle may already be running that Slack app.
 
 Your member ID matters. Only this member may ask the bot to use your private apps, such as
 email, calendar or files, or to act for you.
@@ -160,32 +171,54 @@ both:
 
 <img src="add-bot/grok-webhook.png" alt="The routine's Webhook section in the Grok desktop app, with the URL blurred and the key hidden" width="560">
 
-## 4. Save and say hello
+## 4. Save and send a test run
 
 ```
    Send Qi a test run after saving? It should say hello in your Slack DMs within minutes. (Y/n)
 
-4. Saved Qi to bots.json.
+4. Saved Qi to bots.json. From here on, Ctrl+C only skips the checks.
    Grok accepted the test run.
 ```
 
-add-bot saves Qi to `bots.json`. With the test run, it asks Qi to say hello. The reply goes out
-through the routine, so it arrives in your Slack DMs within minutes, even while grackle isn't
-running. If Grok asks you in the app to approve Qi's Slack post, approve it there. The request
-expires after 30 minutes.
+add-bot saves Qi to `bots.json` and posts a setup message in your DMs with Qi. With the test
+run, it asks Qi to say hello in a thread under that message. The hello goes out through the
+routine, so it arrives within minutes, even while grackle isn't running.
 
-The hello only shows that Qi can post to Slack. Qi hears what people say in Slack only once
-grackle runs with the new `bots.json`, so do the next step before you message Qi.
+## 5. Start grackle with Qi
 
-<img src="add-bot/slack-hello.png" alt="Qi's hello in Slack DMs after the test run" width="470">
+```
+5. Start grackle with Qi
+   Copy bots.json to where grackle runs, or start grackle here in another terminal with npm start. A running relay connects Qi within seconds.
+   Meanwhile, add-bot waits for Qi's hello, in a thread under its setup message in your Slack DMs.
+   If Grok asks you to approve Qi's Slack post, approve it in the Grok Bot app.
+   ✓ Qi said hello.
+   Once grackle runs, send Qi a new message in your Slack DMs, not in a thread. add-bot watches for grackle's 👀 on it, and for Qi's answer.
+   ✓ grackle heard your message (👀).
+   ✓ Qi answered. It's all set.
+```
 
-## Then start grackle, or update it
+Start grackle while add-bot waits:
 
-- **Trying it on this computer:** run `npm start`.
+- **Trying it on this computer:** run `npm start` in another terminal.
 - **grackle already runs elsewhere:** copy `bots.json` to where it runs, replacing the old one.
   The running relay connects Qi within seconds. You don't need to restart it. The file must
   still list your other bots, because grackle disconnects any bot missing from it (see
   [Before you start](#before-you-start)).
+
+Meanwhile, add-bot waits up to 10 minutes for Qi's hello. If Grok asks you in the app to
+approve Qi's Slack post, approve it there. The request expires after 30 minutes.
+
+<img src="add-bot/slack-hello.png" alt="Qi's hello in Slack DMs after the test run" width="470">
+
+The hello only shows that Qi can post to Slack. Qi hears what people say in Slack only once
+grackle runs with the new `bots.json`. So once grackle runs, send Qi a new message in your
+DMs, not in a thread under the hello. grackle puts 👀 on it as soon as it hears it, and passes
+it to Grok. add-bot tells you when the 👀 and Qi's answer show up. If one doesn't, it says what
+to check, as in the table below.
+
+If Qi's Slack app was made before add-bot asked for the `reactions:read` scope, add-bot can't
+see the 👀, so it only tells you to look for it. To get the check, add that scope under **OAuth
+& Permissions** and reinstall the app.
 
 DMs to Qi work right away. To use Qi in a channel, run `/invite @Qi` there and mention it.
 
@@ -195,8 +228,13 @@ DMs to Qi work right away. To use Qi in a channel, run `/invite @Qi` there and m
 | --- | --- |
 | `Slack didn't accept that token. Copy it again.` | Copy the whole token again. For the bot token, make sure the app is installed. |
 | `That bot token rotates, which the relay can't refresh.` | Bot token rotation was turned on for the app. Create the app again from the link add-bot printed. |
+| `The code hasn't reached Qi yet.` | Check that you sent the code to Qi, the app you just installed, then press Enter again. Or paste your member ID. |
+| `Slack has no member with that ID.` | Copy your member ID again: Slack profile → **⋮** → **Copy member ID**. |
 | You lost what was on the clipboard | Type `c` and press Enter at that step. If it says `Couldn't copy it.`, copy the token from Slack's **Install App** page instead. |
-| `Grok accepted the test run`, but no hello arrives | Open Qi's chat in the Grok Bot app, where the run shows up. Approve Qi's Slack post if Grok asks. If the post failed, check the `SLACK_BOT_TOKEN` secret and the routine's instruction. |
+| `Couldn't post in your Slack DMs with Qi (…)` | The error in brackets says why. If it's `channel_not_found`, the member ID is wrong. Ask Qi to put your member ID in its routine's instruction, rather than creating a second routine. Then run add-bot again with the same app's tokens and the same routine's webhook. |
+| `No hello after 10 minutes.` | Open Qi's chat in the Grok Bot app, where the run shows up. Approve Qi's Slack post if Grok asks. If the post failed, check the `SLACK_BOT_TOKEN` secret and the routine's instruction. |
 | `Grok didn't accept the test run` | Check the webhook URL and key in the routine's **Webhook** section, and fix them in `bots.json`. |
-| No 👀 appears on your message | grackle didn't pick it up. Check that the `bots.json` where grackle runs lists Qi, and that its log says `Qi is connected to Slack`. Messages sent before that are missed, so send yours again. Also check that you're in `allowedUsers`, and that Qi was invited to the channel. |
-| 👀 appears, but no answer comes | grackle passed the message to Grok. Open Qi's chat in the Grok Bot app to see the run, and approve its Slack post if Grok asks. If the post failed, check the `SLACK_BOT_TOKEN` secret. |
+| `No 👀 on your message`, or no 👀 appears on a message in Slack | grackle didn't pick it up. Check that the `bots.json` where grackle runs lists Qi, and that its log says `Qi is connected to Slack`. Messages sent before that are missed, so send yours again. Also check that you're in `allowedUsers`, and that Qi was invited to the channel. |
+| `No answer after 10 minutes.`, or 👀 appears in Slack but no answer comes | grackle passed the message to Grok. Open Qi's chat in the Grok Bot app to see the run, and approve its Slack post if Grok asks. If the post failed, check the `SLACK_BOT_TOKEN` secret. |
+| `Couldn't pass this on to Qi on Grok (…)` | Grok refused grackle's message. Check that the webhook URL and key in `bots.json` match the routine's **Webhook** section. |
+| `Stopped watching after 30 minutes.` | No new message from you showed up in your DMs with Qi. Once grackle runs, send Qi a new message there, not in a thread, and look for the 👀. |

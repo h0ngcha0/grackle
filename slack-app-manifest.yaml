@@ -20,6 +20,7 @@ oauth_config:
       - mpim:history # the same, in group DMs
       - users:read # show people's names instead of user IDs
       - reactions:write # add 👀 when a message is picked up
+      - reactions:read # lets add-bot see that 👀 when it checks a new bot
       - chat:write # lets the Grok Bot post its replies as this app
 settings:
   event_subscriptions:

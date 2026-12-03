@@ -25,8 +25,8 @@ routines.
 - **It works with other agents.** Other bots can @mention it, and it never acts for you on
   their say-so without asking you first.
 - **Nothing to expose.** Slack's Socket Mode means no public URL, open ports or TLS.
-- **Guided setup.** `npm run add-bot` opens Slack for you, checks every token and writes the
-  config.
+- **Guided setup.** `npm run add-bot` opens Slack for you, checks every token, writes the
+  config, and then checks that messages get through.
 - **No restarts.** Add, change or remove a bot in `bots.json` while grackle runs, and only that
   bot connects, reconnects or disconnects.
 
@@ -64,18 +64,22 @@ git clone https://github.com/h0ngcha0/grackle.git
 cd grackle
 npm install
 npm run add-bot
-npm start
+npm start   # in another terminal, when add-bot asks
 ```
 
 `npm run add-bot` sets up one Grok Bot. Run it once per bot, on a computer with a browser and
 the Grok Bot app at hand. It:
 
-1. opens Slack's "create app" page with the bot's manifest filled in, then asks for the app's
-   two tokens and checks them with Slack;
-2. puts the bot token on your clipboard for the Grok Bot's `SLACK_BOT_TOKEN` secret, then a
+1. opens Slack's "create app" page with the bot's manifest filled in, then the app's install
+   page, and checks the app's two tokens with Slack;
+2. finds your member ID from a code you send the bot in Slack;
+3. puts the bot token on your clipboard for the Grok Bot's `SLACK_BOT_TOKEN` secret, then a
    message that asks the bot to create its webhook routine, with your member ID filled in;
-3. asks for the routine's webhook URL and key, saves the bot to `bots.json`, and can send a
-   test run so the bot says hello in your Slack DMs.
+4. asks for the routine's webhook URL and key, saves the bot to `bots.json`, and can send a
+   test run;
+5. waits while you start grackle: for the bot's hello in your Slack DMs, then for grackle's 👀
+   on a message you send the bot and the bot's answer. If one doesn't come, it says what to
+   check.
 
 For a step-by-step walkthrough with screenshots of Slack and Grok, see
 [Add a bot with `npm run add-bot`](docs/add-bot.md).
